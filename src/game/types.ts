@@ -1,0 +1,240 @@
+export type AstraType = "kodanda" | "agneyastra" | "vayuastra" | "brahmastra";
+
+export type StageId = "dandaka" | "kishkindha" | "lanka";
+
+export type GamePhase =
+  | "menu"
+  | "chapter_intro"
+  | "playing"
+  | "chapter_mid"
+  | "paused"
+  | "stage_clear"
+  | "victory"
+  | "defeat";
+
+export type EnemyKind =
+  | "marauder"
+  | "archer"
+  | "flyer"
+  | "stalker"
+  | "brute"
+  | "agni_mage"
+  | "yaksha_shield"
+  | "totem"
+  | "maricha"
+  | "kumbhakarna"
+  | "ravana";
+
+export interface AstraMeta {
+  id: AstraType;
+  key: string;
+  name: string;
+  sanskrit: string;
+  subtitle: string;
+  color: string;
+  glow: string;
+  cooldown: number; // seconds (0 for basic)
+  baseDamage: number;
+  speed: number;
+  aoeRadius: number;
+  costBrahma?: number;
+}
+
+export const ASTRA_CONFIG: Record<AstraType, AstraMeta> = {
+  kodanda: {
+    id: "kodanda",
+    key: "1",
+    name: "Kodanda Ban",
+    sanskrit: "कोदण्ड बाण",
+    subtitle: "Swift Sacred Arrow — Infinite",
+    color: "#fbbf24",
+    glow: "#fef08a",
+    cooldown: 0,
+    baseDamage: 30,
+    speed: 65,
+    aoeRadius: 0,
+  },
+  agneyastra: {
+    id: "agneyastra",
+    key: "2",
+    name: "Agneyastra",
+    sanskrit: "आग्नेयास्त्र",
+    subtitle: "Solar Flame Burst — AoE Burn",
+    color: "#f97316",
+    glow: "#fdba74",
+    cooldown: 3.5,
+    baseDamage: 65,
+    speed: 50,
+    aoeRadius: 4.8,
+  },
+  vayuastra: {
+    id: "vayuastra",
+    key: "3",
+    name: "Vayuastra",
+    sanskrit: "वायव्यास्त्र",
+    subtitle: "Storm Gale — Piercing Stun",
+    color: "#38bdf8",
+    glow: "#bae6fd",
+    cooldown: 4.2,
+    baseDamage: 48,
+    speed: 70,
+    aoeRadius: 4.4,
+  },
+  brahmastra: {
+    id: "brahmastra",
+    key: "4",
+    name: "Brahmastra",
+    sanskrit: "ब्रह्मास्त्र",
+    subtitle: "Celestial Sovereign — Full Meter",
+    color: "#a855f7",
+    glow: "#fde047",
+    cooldown: 0,
+    baseDamage: 195,
+    speed: 80,
+    aoeRadius: 9.0,
+    costBrahma: 100,
+  },
+};
+
+export type TaskKind =
+  | "reach_zone"
+  | "kill_demons"
+  | "destroy_totems"
+  | "defeat_boss";
+
+export interface StageTask {
+  id: string;
+  kind: TaskKind;
+  title: string;
+  description: string;
+  targetCount: number;
+  zonePos?: [number, number]; // [x, z] for reach_zone
+  zoneRadius?: number;
+  spawns?: Array<{ kind: EnemyKind; count: number; spreadRadius?: number }>;
+  triggerMidStoryBefore?: boolean;
+}
+
+export interface ChapterStory {
+  heading: string;
+  sanskrit: string;
+  body: string;
+  highlight: string;
+}
+
+export interface JumpPlatform {
+  x: number;
+  z: number;
+  radius: number;
+  height: number; // top surface Y above y=0
+  kind: "boulder" | "pillar" | "stepping_stone" | "bridge";
+  rotY?: number;
+  sizeX?: number;
+  sizeZ?: number;
+}
+
+export interface StageConfig {
+  id: StageId;
+  index: number;
+  title: string;
+  sanskrit: string;
+  subtitle: string;
+  description: string;
+  arenaRadius: number;
+  riverName: string;
+  waterType: "river" | "rapids" | "lava";
+  riverWidth: number;
+  riverCurveAmp: number;
+  riverCurveFreq: number;
+  mountainHeight: number;
+  skyTop: string;
+  skyBottom: string;
+  fogColor: string;
+  fogDensity: number;
+  sunColor: string;
+  sunIntensity: number;
+  ambientColor: string;
+  ambientIntensity: number;
+  groundColor: string;
+  groundHillColor: string;
+  accentColor: string;
+  playerStart: [number, number];
+  platforms: JumpPlatform[];
+  chapterIntro: ChapterStory;
+  midChapterStory: ChapterStory;
+  tasks: StageTask[];
+}
+
+export type PlayerActionAnim =
+  | "idle"
+  | "run"
+  | "jump"
+  | "draw"
+  | "release"
+  | "dash"
+  | "melee"
+  | "parry"
+  | "hit"
+  | "victory";
+
+export interface DamagePopup {
+  id: number;
+  x: number;
+  y: number;
+  amount: number;
+  isCrit: boolean;
+  isHeal?: boolean;
+  isParry?: boolean;
+  label?: string;
+}
+
+export interface TaskHudItem {
+  id: string;
+  title: string;
+  progress: number;
+  target: number;
+  done: boolean;
+  active: boolean;
+}
+
+export interface HudSnapshot {
+  hp: number;
+  maxHp: number;
+  stamina: number;
+  maxStamina: number;
+  brahmaCharge: number;
+  lakshmanCooldown: number;
+  lakshmanMaxCooldown: number;
+  activeAstra: AstraType;
+  astraCooldowns: Record<AstraType, number>;
+  drawCharge: number;
+  isAiming: boolean;
+  isParrying: boolean;
+  isAirborne: boolean;
+  pointerLocked: boolean;
+  score: number;
+  combo: number;
+  maxCombo: number;
+  shotsFired: number;
+  shotsHit: number;
+  headshots: number;
+  demonsSlain: number;
+  taskIndex: number;
+  totalTasks: number;
+  currentTaskTitle: string;
+  currentTaskDesc: string;
+  currentTaskProgress: number;
+  currentTaskTarget: number;
+  tasks: TaskHudItem[];
+  beaconDistance: number | null;
+  enemiesRemaining: number;
+  bossName: string | null;
+  bossSanskrit: string | null;
+  bossHp: number;
+  bossMaxHp: number;
+  bossPhase: number;
+  hitMarker: "none" | "normal" | "crit" | "kill";
+  bannerText: string | null;
+  taskCompleteBanner: string | null;
+  damageFlash: number;
+  stageElapsed: number;
+}
