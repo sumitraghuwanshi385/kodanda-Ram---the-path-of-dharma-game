@@ -79,6 +79,13 @@ html, body, #root {
   touch-action: none;
 }
 
+/* Mobile HUD compact polish */
+@media (max-width: 900px) and (pointer: coarse) {
+  .desktop-hint-bar {
+    display: none !important;
+  }
+}
+
 .animate-pulse-ring {
   animation: pulseRing 0.55s ease-out forwards;
 }
