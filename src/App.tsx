@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GameCanvas } from "./components/GameCanvas";
 import { GameHUD } from "./components/GameHUD";
+import { MobileControls } from "./components/MobileControls";
 import { STAGES } from "./game/stages";
 import { DamagePopup, GamePhase, HudSnapshot } from "./game/types";
 import { soundEngine } from "./game/audio";
@@ -56,6 +57,9 @@ const INITIAL_HUD: HudSnapshot = {
 export function App() {
   const [stageIndex, setStageIndex] = useState(0);
   const [phase, setPhase] = useState<GamePhase>("menu");
+  
+  const isTouchDevice =typeof window !== "undefined" && ("ontouchstart" in window || navigator.maxTouchPoints > 0);
+  
   const [runKey, setRunKey] = useState(1);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [popups, setPopups] = useState<DamagePopup[]>([]);
@@ -154,6 +158,8 @@ export function App() {
           setPhase((p) => (p === "playing" ? "paused" : p))
         }
       />
+      
+      {phase === "playing" && isTouchDevice && <MobileControls />}
 
       <GameHUD
         phase={phase}
