@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { mobileInput, consumeMobileTriggers } from "../game/mobileInput";
 import * as THREE from "three";
 import {
   ASTRA_CONFIG,
@@ -1267,6 +1268,45 @@ const GameScene: React.FC<GameSceneProps> = ({
 
     s.stageElapsed += dt;
 
+    if (mobileInput.lookDeltaX !== 0 || mobileInput.lookDeltaY !== 0) {
+      s.camYaw -= mobileInput.lookDeltaX * 0.0045;
+      s.camPitch = THREE.MathUtils.clamp(
+        s.camPitch + mobileInput.lookDeltaY * 0.0035,
+        -0.42,
+        0.62
+      );
+      mobileInput.lookDeltaX = 0;
+      mobileInput.lookDeltaY = 0;
+    }
+
+    const mTrig = consumeMobileTriggers();
+    if (mTrig.jump && !s.ended && s.jumpsUsed < 2) {
+      const isDouble = s.jumpsUsed === 1;
+      s.vy = isDouble ? 9.6 : 11.0;
+      s.grounded = false;
+      s.jumpsUsed++;
+      soundEngine.playJump(isDouble);
+    }
+    if (mTrig.dash && s.dashTimer <= 0 && s.stamina >= 25 && !s.ended) {
+      s.stamina -= 25;
+      s.dashTimer = 0.24;
+      s.isDrawing = false;
+      s.drawCharge = 0;
+      const dir = new THREE.Vector3(-Math.sin(s.camYaw), 0, -Math.cos(s.camYaw));
+      s.dashDir.copy(dir);
+      ramaStateRef.current.invulnTimer = Math.max(ramaStateRef.current.invulnTimer, 0.36);
+      soundEngine.playDash();
+    }
+    if (mTrig.astra) {
+      triggerMelee();
+    }
+    if (mobileInput.attackHeld && !s.isDrawing && !s.ended) {
+      s.isDrawing = true;
+      s.drawSoundPlayed = false;
+   } else if (!mobileInput.attackHeld && s.isDrawing && !keysRef.current["KeyJ"]) {
+      releaseBowShot();
+    }
+
     (["kodanda", "agneyastra", "vayuastra", "brahmastra"] as AstraType[]).forEach(
       (k) => {
         if (s.astraCooldowns[k] > 0) {
@@ -1323,13 +1363,15 @@ const GameScene: React.FC<GameSceneProps> = ({
     const forward = tmpV1.set(-Math.sin(s.camYaw), 0, -Math.cos(s.camYaw));
     const right = tmpV2.set(Math.cos(s.camYaw), 0, -Math.sin(s.camYaw));
 
-    let inF = 0;
-    let inR = 0;
+  let inF = mobileInput.moveY ? -mobileInput.moveY : 0;
+    let inR = mobileInput.moveX || 0;
     if (keysRef.current["KeyW"] || keysRef.current["ArrowUp"]) inF += 1;
     if (keysRef.current["KeyS"] || keysRef.current["ArrowDown"]) inF -= 1;
     if (keysRef.current["KeyD"] || keysRef.current["ArrowRight"]) inR += 1;
     if (keysRef.current["KeyA"] || keysRef.current["ArrowLeft"]) inR -= 1;
-
+    inF = THREE.MathUtils.clamp(inF, -1, 1);
+    inR = THREE.MathUtils.clamp(inR, -1, 1);
+    
     if (s.dashTimer > 0) {
       s.dashTimer -= dt;
       rama.isDashing = true;
