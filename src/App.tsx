@@ -5,6 +5,7 @@ import { MobileControls } from "./components/MobileControls";
 import { STAGES } from "./game/stages";
 import { DamagePopup, GamePhase, HudSnapshot } from "./game/types";
 import { soundEngine } from "./game/audio";
+import { CompactTaskChip } from "./components/CompactTaskChip";
 
 const INITIAL_HUD: HudSnapshot = {
   hp: 150,
@@ -159,7 +160,7 @@ export function App() {
         }
       />
       
-      {phase === "playing" && isTouchDevice && <MobileControls />}
+    {phase === "playing" && isTouchDevice && (<CompactTaskChip hud={hud} stageTitle={stage.title} />)}
 
       <GameHUD
         phase={phase}
