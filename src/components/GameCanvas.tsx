@@ -1129,17 +1129,19 @@ const GameScene: React.FC<GameSceneProps> = ({
       if (phase !== "playing") return;
       soundEngine.unlock();
 
-      if (e.button === 0) {
-        if (document.pointerLockElement !== dom) {
-          try {
-            Promise.resolve(dom.requestPointerLock?.()).catch(() => {});
-          } catch {
-            // Pointer lock blocked in embedded view
-          }
-        }
-        simRef.current.isDrawing = true;
-        simRef.current.drawSoundPlayed = false;
-      } else if (e.button === 2) {
+    if (e.button === 0) {
+     const isTouch =
+       "ontouchstart" in window || navigator.maxTouchPoints > 0;
+     if (!isTouch && document.pointerLockElement !== dom) {
+       try {
+         Promise.resolve(dom.requestPointerLock?.()).catch(() => {});
+       } catch {
+         // Pointer lock blocked in embedded view
+       }
+     }
+     simRef.current.isDrawing = true;
+     simRef.current.drawSoundPlayed = false;
+   } else if (e.button === 2) {
         simRef.current.isFocusZoom = true;
       }
     };
@@ -2151,7 +2153,7 @@ export const GameCanvas: React.FC<GameSceneProps> = (props) => {
   return (
     <Canvas
       shadows
-      dpr={[1, 1.75]}
+      dpr={[1, 1.5]}
       camera={{ position: [-18, 4.5, 29], fov: 55, near: 0.2, far: 260 }}
       gl={{
         antialias: true,
