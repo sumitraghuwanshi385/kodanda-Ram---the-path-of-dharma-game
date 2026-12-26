@@ -61,6 +61,24 @@
   }
 }
 
+
+
+/* File ke end mein ya existing rules ke saath add karo */
+html, body, #root {
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game-touch-layer {
+  touch-action: none;
+}
+
 .animate-pulse-ring {
   animation: pulseRing 0.55s ease-out forwards;
 }
