@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ASTRA_CONFIG,
   AstraType,
@@ -60,6 +60,19 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onReturnMenu,
 }) => {
   const [heroImgVisible, setHeroImgVisible] = useState(true);
+  const [taskExpanded, setTaskExpanded] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const isSmallOrTouch =
+      window.matchMedia("(max-width: 900px)").matches ||
+      "ontouchstart" in window ||
+      navigator.maxTouchPoints > 0;
+    if (isSmallOrTouch) {
+      setTaskExpanded(false);
+    }
+  }, []);
+
   const accuracy =
     hud.shotsFired > 0 ? Math.round((hud.shotsHit / hud.shotsFired) * 100) : 0;
 
@@ -120,95 +133,106 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       {phase === "playing" && (
         <>
           {/* TOP BAR */}
-          <div className="flex items-start justify-between px-5 pt-4 gap-4">
-            {/* Left: Freestyle Task Tracker */}
-            <div className="bg-black/60 backdrop-blur-md border border-amber-500/30 rounded-xl px-4 py-3 min-w-[270px] max-w-[320px]">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] uppercase tracking-[0.18em] text-amber-300/90 font-semibold">
-                  {stage.title}
-                </span>
-                <span className="text-[11px] text-stone-300/80">
-                  Task {Math.min(hud.taskIndex + 1, hud.totalTasks)}/{hud.totalTasks}
-                </span>
-              </div>
+          <div className="flex items-start justify-between px-3 sm:px-5 pt-2.5 sm:pt-4 gap-2 sm:gap-4">
+            {/* Left: Compact / Collapsible Task Tracker */}
+            <div className="pointer-events-auto bg-black/45 backdrop-blur-sm border border-amber-500/30 rounded-xl px-2.5 sm:px-4 py-2 sm:py-3 w-[225px] sm:min-w-[270px] sm:max-w-[320px]">
+              <button
+                type="button"
+                onClick={() => setTaskExpanded((v) => !v)}
+                className="w-full text-left cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-amber-300/90 font-semibold truncate">
+                    {stage.title}
+                  </span>
+                  <span className="shrink-0 text-[10px] sm:text-[11px] text-stone-200/90 bg-white/10 px-1.5 py-0.5 rounded">
+                    {Math.min(hud.taskIndex + 1, hud.totalTasks)}/{hud.totalTasks}{" "}
+                    {taskExpanded ? "▲" : "▼"}
+                  </span>
+                </div>
 
-              <div className="text-sm font-bold text-amber-100 mt-0.5">
-                {hud.currentTaskTitle}
-              </div>
-              <div className="text-[11px] text-stone-300/90 leading-snug mt-0.5">
-                {hud.currentTaskDesc}
-              </div>
+                <div className="text-xs sm:text-sm font-bold text-amber-100 mt-0.5 truncate">
+                  {hud.currentTaskTitle}
+                </div>
+              </button>
 
-              {/* Active Task Progress / Distance */}
-              <div className="flex items-center justify-between mt-2 text-xs">
+              {/* Compact progress line (always visible) */}
+              <div className="flex items-center justify-between mt-1.5 text-[10px] sm:text-xs gap-2">
                 {hud.beaconDistance !== null ? (
-                  <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-200 font-semibold">
-                    Beacon: {hud.beaconDistance}m
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-200 font-semibold">
+                    {hud.beaconDistance}m
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 font-semibold">
-                    Progress: {hud.currentTaskProgress}/{hud.currentTaskTarget}
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 font-semibold">
+                    {hud.currentTaskProgress}/{hud.currentTaskTarget}
                   </span>
                 )}
-                <span className="text-stone-300">
+                <span className="text-stone-300 truncate">
                   Demons: <strong className="text-amber-300">{hud.enemiesRemaining}</strong>
                 </span>
               </div>
 
-              {/* Mini Task Checklist */}
-              <div className="mt-2 pt-2 border-t border-white/10 space-y-1">
-                {hud.tasks.map((t) => (
-                  <div
-                    key={t.id}
-                    className={`flex items-center gap-1.5 text-[11px] ${
-                      t.done
-                        ? "text-emerald-400 line-through opacity-80"
-                        : t.active
-                        ? "text-amber-200 font-semibold"
-                        : "text-stone-400"
-                    }`}
-                  >
-                    <span>{t.done ? "✓" : t.active ? "▸" : "○"}</span>
-                    <span className="truncate">{t.title}</span>
+              {taskExpanded && (
+                <>
+                  <div className="text-[11px] text-stone-300/90 leading-snug mt-1.5">
+                    {hud.currentTaskDesc}
                   </div>
-                ))}
-              </div>
 
-              <div className="flex items-center gap-3 mt-2 pt-1.5 border-t border-white/10 text-xs text-stone-300">
-                <span>
-                  Score:{" "}
-                  <strong className="text-emerald-300">
-                    {hud.score.toLocaleString()}
-                  </strong>
-                </span>
-                {hud.combo > 1 && (
-                  <span className="ml-auto px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold text-[11px]">
-                    {hud.combo}x COMBO
-                  </span>
-                )}
-              </div>
+                  {/* Mini Task Checklist */}
+                  <div className="mt-2 pt-2 border-t border-white/10 space-y-1 max-h-28 overflow-y-auto">
+                    {hud.tasks.map((t) => (
+                      <div
+                        key={t.id}
+                        className={`flex items-center gap-1.5 text-[11px] ${
+                          t.done
+                            ? "text-emerald-400 line-through opacity-80"
+                            : t.active
+                            ? "text-amber-200 font-semibold"
+                            : "text-stone-400"
+                        }`}
+                      >
+                        <span>{t.done ? "✓" : t.active ? "▸" : "○"}</span>
+                        <span className="truncate">{t.title}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-3 mt-2 pt-1.5 border-t border-white/10 text-xs text-stone-300">
+                    <span>
+                      Score:{" "}
+                      <strong className="text-emerald-300">
+                        {hud.score.toLocaleString()}
+                      </strong>
+                    </span>
+                    {hud.combo > 1 && (
+                      <span className="ml-auto px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold text-[11px]">
+                        {hud.combo}x COMBO
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Center: Boss Bar */}
             {hud.bossName && (
-              <div className="flex-1 max-w-xl mx-auto bg-black/65 backdrop-blur-md border border-red-500/40 rounded-xl px-5 py-2.5 shadow-lg">
-                <div className="flex items-baseline justify-between mb-1.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-display text-lg font-bold tracking-wide text-amber-100">
+              <div className="flex-1 max-w-xl mx-auto bg-black/60 backdrop-blur-sm border border-red-500/40 rounded-xl px-3 sm:px-5 py-2 shadow-lg">
+                <div className="flex items-baseline justify-between mb-1">
+                  <div className="flex items-baseline gap-2 truncate">
+                    <span className="font-display text-sm sm:text-lg font-bold tracking-wide text-amber-100 truncate">
                       {hud.bossName}
                     </span>
                     {hud.bossSanskrit && (
-                      <span className="font-devanagari text-xs text-amber-300/80">
+                      <span className="hidden sm:inline font-devanagari text-xs text-amber-300/80">
                         {hud.bossSanskrit}
                       </span>
                     )}
                   </div>
-                  <span className="text-xs font-semibold text-red-300">
-                    {hud.bossPhase === 2 ? "PHASE II · WRATHFUL" : "PHASE I"} ·{" "}
-                    {hud.bossHp}/{hud.bossMaxHp}
+                  <span className="shrink-0 text-[10px] sm:text-xs font-semibold text-red-300">
+                    P{hud.bossPhase} · {hud.bossHp}/{hud.bossMaxHp}
                   </span>
                 </div>
-                <div className="h-2.5 w-full rounded-full bg-stone-900/90 overflow-hidden border border-white/10">
+                <div className="h-2 w-full rounded-full bg-stone-900/90 overflow-hidden border border-white/10">
                   <div
                     className="h-full bg-gradient-to-r from-red-700 via-red-500 to-amber-400 transition-all duration-100"
                     style={{
@@ -223,40 +247,40 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             )}
 
             {/* Right: Audio + Pause */}
-            <div className="flex items-center gap-2 pointer-events-auto">
+            <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto shrink-0">
               <button
                 onClick={onToggleMute}
-                className="bg-black/55 hover:bg-black/75 border border-white/15 rounded-lg px-3 py-2 text-xs font-semibold text-stone-200 transition cursor-pointer"
+                className="bg-black/45 hover:bg-black/75 border border-white/15 rounded-lg px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-stone-200 transition cursor-pointer"
               >
-                {muted ? "Audio: Off" : "Audio: On"}
+                {muted ? "Off" : "Audio"}
               </button>
               <button
                 onClick={onPause}
-                className="bg-black/55 hover:bg-black/75 border border-white/15 rounded-lg px-3 py-2 text-xs font-semibold text-stone-200 transition cursor-pointer"
+                className="bg-black/45 hover:bg-black/75 border border-white/15 rounded-lg px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-stone-200 transition cursor-pointer"
               >
-                Pause (P)
+                Pause
               </button>
             </div>
           </div>
 
-          {/* CENTER BANNERS (Task Complete in middle-upper, Wave/Quest banner, Pointer Lock hint) */}
-          <div className="fixed inset-x-0 top-24 flex flex-col items-center pointer-events-none gap-2 px-4">
+          {/* CENTER BANNERS (Desktop hint hidden on mobile/compact screens) */}
+          <div className="fixed inset-x-0 top-16 sm:top-24 flex flex-col items-center pointer-events-none gap-2 px-4">
             {hud.taskCompleteBanner && (
-              <div className="bg-gradient-to-r from-transparent via-emerald-950/90 to-transparent px-12 py-2.5 border-y border-emerald-400/60 shadow-xl">
-                <div className="font-display text-2xl md:text-3xl font-bold tracking-wider text-emerald-300 text-center">
+              <div className="bg-gradient-to-r from-transparent via-emerald-950/90 to-transparent px-8 sm:px-12 py-2 border-y border-emerald-400/60 shadow-xl">
+                <div className="font-display text-lg sm:text-3xl font-bold tracking-wider text-emerald-300 text-center">
                   ✓ {hud.taskCompleteBanner}
                 </div>
               </div>
             )}
             {hud.bannerText && !hud.taskCompleteBanner && (
-              <div className="bg-gradient-to-r from-transparent via-black/75 to-transparent px-12 py-2 border-y border-amber-400/35">
-                <div className="font-display text-2xl md:text-3xl font-semibold tracking-wider text-amber-200 text-center drop-shadow">
+              <div className="bg-gradient-to-r from-transparent via-black/75 to-transparent px-8 sm:px-12 py-1.5 border-y border-amber-400/35">
+                <div className="font-display text-lg sm:text-3xl font-semibold tracking-wider text-amber-200 text-center drop-shadow">
                   {hud.bannerText}
                 </div>
               </div>
             )}
             {!hud.pointerLocked && (
-              <div className="bg-black/65 border border-amber-400/40 rounded-full px-4 py-1 text-[11px] tracking-wide text-amber-200/95">
+              <div className="hidden md:block bg-black/65 border border-amber-400/40 rounded-full px-4 py-1 text-[11px] tracking-wide text-amber-200/95">
                 Click world to lock aim · Space = Jump / Double Jump · Hold LMB = Shoot · ESC/P = Pause
               </div>
             )}
@@ -351,18 +375,18 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             </div>
           </div>
 
-          {/* BOTTOM BAR */}
-          <div className="flex items-end justify-between px-5 pb-4 gap-4">
-            <div className="bg-black/55 backdrop-blur-md border border-amber-500/25 rounded-xl p-3.5 w-72">
-              <div className="flex items-center justify-between text-xs mb-1">
-                <span className="font-semibold text-amber-200 tracking-wide">
-                  SHRI RAM · PRANA
+          {/* BOTTOM BAR (Compact on mobile/landscape) */}
+          <div className="flex items-end justify-between px-3 sm:px-5 pb-2.5 sm:pb-4 gap-2 sm:gap-4">
+            <div className="bg-black/45 backdrop-blur-sm border border-amber-500/25 rounded-xl p-2 sm:p-3.5 w-44 sm:w-72">
+              <div className="flex items-center justify-between text-[10px] sm:text-xs mb-1">
+                <span className="font-semibold text-amber-200 tracking-wide truncate">
+                  PRANA
                 </span>
                 <span className="font-bold text-stone-100">
-                  {hud.hp} / {hud.maxHp}
+                  {hud.hp}/{hud.maxHp}
                 </span>
               </div>
-              <div className="h-2.5 w-full rounded-full bg-stone-900 overflow-hidden border border-white/10 mb-2">
+              <div className="h-2 sm:h-2.5 w-full rounded-full bg-stone-900 overflow-hidden border border-white/10 mb-1.5 sm:mb-2">
                 <div
                   className="h-full bg-gradient-to-r from-emerald-600 to-lime-400 transition-all duration-100"
                   style={{
@@ -371,11 +395,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between text-[11px] mb-1 text-stone-300">
-                <span>Vayu Stamina (Shift Dash)</span>
+              <div className="flex items-center justify-between text-[10px] sm:text-[11px] mb-1 text-stone-300">
+                <span className="truncate">Stamina</span>
                 <span>{hud.stamina}%</span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-stone-900 overflow-hidden mb-3">
+              <div className="h-1.5 w-full rounded-full bg-stone-900 overflow-hidden mb-2 sm:mb-3">
                 <div
                   className="h-full bg-sky-400 transition-all duration-75"
                   style={{
@@ -387,30 +411,30 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+              <div className="grid grid-cols-3 gap-1 sm:gap-1.5 text-[9px] sm:text-[10px]">
                 <div
-                  className={`rounded-md px-2 py-1 border text-center ${
+                  className={`rounded-md px-1 sm:px-2 py-0.5 sm:py-1 border text-center ${
                     hud.isParrying
                       ? "bg-amber-500/30 border-amber-300 text-amber-200"
                       : "bg-white/5 border-white/10 text-stone-300"
                   }`}
                 >
                   <div className="font-bold">Q</div>
-                  <div>Parry</div>
+                  <div className="truncate">Parry</div>
                 </div>
-                <div className="rounded-md px-2 py-1 border bg-white/5 border-white/10 text-stone-300 text-center">
-                  <div className="font-bold">E / F</div>
-                  <div>Bow Strike</div>
+                <div className="rounded-md px-1 sm:px-2 py-0.5 sm:py-1 border bg-white/5 border-white/10 text-stone-300 text-center">
+                  <div className="font-bold">E/F</div>
+                  <div className="truncate">Strike</div>
                 </div>
                 <div
-                  className={`rounded-md px-2 py-1 border text-center ${
+                  className={`rounded-md px-1 sm:px-2 py-0.5 sm:py-1 border text-center ${
                     hud.lakshmanCooldown <= 0
                       ? "bg-amber-500/20 border-amber-400/50 text-amber-200"
                       : "bg-white/5 border-white/10 text-stone-400"
                   }`}
                 >
                   <div className="font-bold">R</div>
-                  <div>
+                  <div className="truncate">
                     {hud.lakshmanCooldown <= 0
                       ? "Lakshman"
                       : `${hud.lakshmanCooldown}s`}
@@ -419,7 +443,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 bg-black/55 backdrop-blur-md border border-amber-500/25 rounded-xl p-2">
+            <div className="flex items-center gap-1 sm:gap-2.5 bg-black/45 backdrop-blur-sm border border-amber-500/25 rounded-xl p-1.5 sm:p-2 overflow-x-auto">
               {ASTRA_ORDER.map((id) => {
                 const m = ASTRA_CONFIG[id];
                 const active = hud.activeAstra === id;
@@ -430,31 +454,31 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 return (
                   <div
                     key={id}
-                    className={`relative w-24 rounded-lg px-2.5 py-2 border transition ${
+                    className={`relative w-14 sm:w-24 shrink-0 rounded-lg px-1.5 sm:px-2.5 py-1 sm:py-2 border transition ${
                       active
                         ? "bg-amber-500/20 border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.25)]"
                         : "bg-white/5 border-white/10 opacity-85"
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[10px] font-bold">
+                    <div className="flex items-center justify-between text-[9px] sm:text-[10px] font-bold">
                       <span
-                        className="px-1.5 py-0.5 rounded bg-black/50"
+                        className="px-1 py-0.5 rounded bg-black/50"
                         style={{ color: m.color }}
                       >
                         {m.key}
                       </span>
-                      <span className="text-stone-300">
+                      <span className="text-stone-300 truncate">
                         {isBrahma
                           ? `${hud.brahmaCharge}%`
                           : cd > 0
                           ? `${cd.toFixed(1)}s`
-                          : "READY"}
+                          : "RDY"}
                       </span>
                     </div>
-                    <div className="text-xs font-bold text-stone-100 mt-1 truncate">
+                    <div className="text-[10px] sm:text-xs font-bold text-stone-100 mt-0.5 truncate">
                       {m.name}
                     </div>
-                    <div className="font-devanagari text-[10px] text-stone-400 truncate">
+                    <div className="hidden sm:block font-devanagari text-[10px] text-stone-400 truncate">
                       {m.sanskrit}
                     </div>
                     {isBrahma && (
@@ -553,7 +577,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       {/* MAIN MENU / EDITORIAL HERO LANDING PAGE */}
       {phase === "menu" && (
         <div className="pointer-events-auto fixed inset-0 overflow-y-auto">
-          {/* Optional custom hero artwork in public/hero-ramayana.jpg; gracefully falls back to live 3D Shri Ram showcase */}
           {heroImgVisible && (
             <img
               src="/hero-ramayana.jpg"
@@ -563,7 +586,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             />
           )}
 
-          {/* Editorial Left-to-Right Vignette Gradient */}
           <div
             className="fixed inset-0 pointer-events-none"
             style={{
@@ -573,7 +595,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           />
 
           <div className="relative z-10 min-h-full flex flex-col justify-between px-7 py-7 md:px-14 md:py-10 max-w-6xl">
-            {/* TOP & MIDDLE LEFT: BRANDING + CHAPTER SELECT */}
             <div className="max-w-xl space-y-5">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.28em] text-amber-300/90 font-semibold">
@@ -596,10 +617,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 </p>
               </div>
 
-              {/* Golden Divider Rule */}
               <div className="h-[1px] w-72 bg-gradient-to-r from-amber-400/80 via-amber-200/30 to-transparent" />
 
-              {/* Chapter Picker Pills */}
               <div className="space-y-2.5">
                 <div className="flex flex-wrap gap-2">
                   {STAGES.map((st, idx) => {
@@ -623,7 +642,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   })}
                 </div>
 
-                {/* Selected Chapter Summary + Start CTA */}
                 <div className="bg-black/45 backdrop-blur-md border border-white/10 rounded-2xl p-4 space-y-3 max-w-lg">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-amber-300 font-semibold">
@@ -653,7 +671,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 </div>
               </div>
 
-              {/* SLEEK 2-COLUMN KEYCAP CONTROLS TABLE (Reference-Inspired) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 pt-1 max-w-lg text-xs">
                 <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
                   <span className="text-stone-300">Move</span>
@@ -719,7 +736,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               </div>
             </div>
 
-            {/* BOTTOM ROW: LORE FOOTER + DIYAS LIT CARD */}
             <div className="flex flex-wrap items-end justify-between gap-4 pt-6">
               <div className="text-[11px] text-stone-400 space-y-1">
                 <div>Best experienced with audio on · 3D Three.js &amp; GLSL Water VFX</div>
@@ -733,7 +749,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 </div>
               </div>
 
-              {/* Bottom-Right Sacred Diyas Lit Card */}
               <div className="fixed bottom-6 right-7 bg-black/60 backdrop-blur-md border border-amber-400/30 rounded-xl px-5 py-3.5 shadow-xl">
                 <div className="flex items-center gap-2.5 text-lg font-bold text-[#f8f1df]">
                   <span
