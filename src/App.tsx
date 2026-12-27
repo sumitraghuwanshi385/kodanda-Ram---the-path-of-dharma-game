@@ -184,16 +184,6 @@ export function App() {
   );
 }
 
-{isTouchDevice && <RotateOverlay/>}
 
-.rotate-lock-overlay {
-  display: none;
-}
-
-@media (orientation: portrait) and (pointer: coarse) {
-  .rotate-lock-overlay {
-    display: flex;
-  }
-}
 
 export default App;
