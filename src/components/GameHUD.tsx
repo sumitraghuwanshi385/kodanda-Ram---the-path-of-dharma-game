@@ -214,6 +214,36 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               )}
             </div>
 
+            {/* Mobile-only Top-Center PRANA & Stamina (clear of joystick) */}
+            <div className="sm:hidden flex-1 max-w-[170px] mx-auto bg-black/50 backdrop-blur-sm border border-amber-500/25 rounded-lg px-2 py-1">
+              <div className="flex items-center justify-between text-[9px] mb-0.5">
+                <span className="font-semibold text-amber-200">PRANA</span>
+                <span className="font-bold text-stone-100">
+                  {hud.hp}/{hud.maxHp}
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-stone-900 overflow-hidden mb-1">
+                <div
+                  className="h-full bg-gradient-to-r from-emerald-600 to-lime-400 transition-all duration-100"
+                  style={{
+                    width: `${Math.max(0, (hud.hp / hud.maxHp) * 100)}%`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[8px] text-stone-300 mb-0.5">
+                <span>Stamina</span>
+                <span>{hud.stamina}%</span>
+              </div>
+              <div className="h-1 w-full rounded-full bg-stone-900 overflow-hidden">
+                <div
+                  className="h-full bg-sky-400 transition-all duration-75"
+                  style={{
+                    width: `${Math.max(0, (hud.stamina / hud.maxStamina) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+
             {/* Center: Boss Bar */}
             {hud.bossName && (
               <div className="flex-1 max-w-xl mx-auto bg-black/60 backdrop-blur-sm border border-red-500/40 rounded-xl px-3 sm:px-5 py-2 shadow-lg">
@@ -380,7 +410,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           {/* BOTTOM BAR (Compact on mobile/landscape) */}
         {/* BOTTOM BAR (Compact + shifted clear of mobile joystick & action buttons) */}
           <div className="flex items-end justify-between px-2.5 sm:px-5 pb-2 sm:pb-4 gap-2 sm:gap-4">
-            <div className="ml-20 sm:ml-0 bg-black/50 backdrop-blur-sm border border-amber-500/25 rounded-xl p-1.5 sm:p-3.5 w-32 sm:w-72 shrink-0">
+            <div className="hidden sm:block bg-black/50 backdrop-blur-sm border border-amber-500/25 rounded-xl p-3.5 w-72 shrink-0">
               <div className="flex items-center justify-between text-[9px] sm:text-xs mb-0.5 sm:mb-1">
                 <span className="font-semibold text-amber-200 tracking-wide truncate">
                   PRANA
