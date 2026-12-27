@@ -5,6 +5,7 @@ import { MobileControls } from "./components/MobileControls";
 import { STAGES } from "./game/stages";
 import { DamagePopup, GamePhase, HudSnapshot } from "./game/types";
 import { soundEngine } from "./game/audio";
+import { RotateOverlay } from "./components/RotateOverlay";
 
 
 const INITIAL_HUD: HudSnapshot = {
@@ -182,6 +183,8 @@ export function App() {
     </div>
   );
 }
+
+{isTouchDevice && <RotateOverlay/>}
 
 .rotate-lock-overlay {
   display: none;
