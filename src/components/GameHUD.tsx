@@ -279,11 +279,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 </div>
               </div>
             )}
+      
             {!hud.pointerLocked && (
-              <div className="hidden md:block bg-black/65 border border-amber-400/40 rounded-full px-4 py-1 text-[11px] tracking-wide text-amber-200/95">
+              <div className="hidden lg:block bg-black/65 border border-amber-400/40 rounded-full px-4 py-1 text-[11px] tracking-wide text-amber-200/95">
                 Click world to lock aim · Space = Jump / Double Jump · Hold LMB = Shoot · ESC/P = Pause
               </div>
             )}
+            
           </div>
 
           {/* DYNAMIC AIM CROSSHAIR */}
@@ -376,9 +378,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           </div>
 
           {/* BOTTOM BAR (Compact on mobile/landscape) */}
-          <div className="flex items-end justify-between px-3 sm:px-5 pb-2.5 sm:pb-4 gap-2 sm:gap-4">
-            <div className="bg-black/45 backdrop-blur-sm border border-amber-500/25 rounded-xl p-2 sm:p-3.5 w-44 sm:w-72">
-              <div className="flex items-center justify-between text-[10px] sm:text-xs mb-1">
+        {/* BOTTOM BAR (Compact + shifted clear of mobile joystick & action buttons) */}
+          <div className="flex items-end justify-between px-2.5 sm:px-5 pb-2 sm:pb-4 gap-2 sm:gap-4">
+            <div className="ml-20 sm:ml-0 bg-black/50 backdrop-blur-sm border border-amber-500/25 rounded-xl p-1.5 sm:p-3.5 w-32 sm:w-72 shrink-0">
+              <div className="flex items-center justify-between text-[9px] sm:text-xs mb-0.5 sm:mb-1">
                 <span className="font-semibold text-amber-200 tracking-wide truncate">
                   PRANA
                 </span>
@@ -386,7 +389,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   {hud.hp}/{hud.maxHp}
                 </span>
               </div>
-              <div className="h-2 sm:h-2.5 w-full rounded-full bg-stone-900 overflow-hidden border border-white/10 mb-1.5 sm:mb-2">
+              <div className="h-1.5 sm:h-2.5 w-full rounded-full bg-stone-900 overflow-hidden border border-white/10 mb-1 sm:mb-2">
                 <div
                   className="h-full bg-gradient-to-r from-emerald-600 to-lime-400 transition-all duration-100"
                   style={{
@@ -395,11 +398,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between text-[10px] sm:text-[11px] mb-1 text-stone-300">
+              <div className="flex items-center justify-between text-[9px] sm:text-[11px] mb-0.5 sm:mb-1 text-stone-300">
                 <span className="truncate">Stamina</span>
                 <span>{hud.stamina}%</span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-stone-900 overflow-hidden mb-2 sm:mb-3">
+              <div className="h-1 sm:h-1.5 w-full rounded-full bg-stone-900 overflow-hidden mb-1 sm:mb-3">
                 <div
                   className="h-full bg-sky-400 transition-all duration-75"
                   style={{
@@ -411,30 +414,30 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-1 sm:gap-1.5 text-[9px] sm:text-[10px]">
+              <div className="hidden sm:grid grid-cols-3 gap-1.5 text-[10px]">
                 <div
-                  className={`rounded-md px-1 sm:px-2 py-0.5 sm:py-1 border text-center ${
+                  className={`rounded-md px-2 py-1 border text-center ${
                     hud.isParrying
                       ? "bg-amber-500/30 border-amber-300 text-amber-200"
                       : "bg-white/5 border-white/10 text-stone-300"
                   }`}
                 >
                   <div className="font-bold">Q</div>
-                  <div className="truncate">Parry</div>
+                  <div>Parry</div>
                 </div>
-                <div className="rounded-md px-1 sm:px-2 py-0.5 sm:py-1 border bg-white/5 border-white/10 text-stone-300 text-center">
+                <div className="rounded-md px-2 py-1 border bg-white/5 border-white/10 text-stone-300 text-center">
                   <div className="font-bold">E/F</div>
-                  <div className="truncate">Strike</div>
+                  <div>Strike</div>
                 </div>
                 <div
-                  className={`rounded-md px-1 sm:px-2 py-0.5 sm:py-1 border text-center ${
+                  className={`rounded-md px-2 py-1 border text-center ${
                     hud.lakshmanCooldown <= 0
                       ? "bg-amber-500/20 border-amber-400/50 text-amber-200"
                       : "bg-white/5 border-white/10 text-stone-400"
                   }`}
                 >
                   <div className="font-bold">R</div>
-                  <div className="truncate">
+                  <div>
                     {hud.lakshmanCooldown <= 0
                       ? "Lakshman"
                       : `${hud.lakshmanCooldown}s`}
@@ -443,7 +446,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-1 sm:gap-2.5 bg-black/45 backdrop-blur-sm border border-amber-500/25 rounded-xl p-1.5 sm:p-2 overflow-x-auto">
+            <div className="mr-24 sm:mr-0 flex items-center gap-1 sm:gap-2.5 bg-black/50 backdrop-blur-sm border border-amber-500/25 rounded-xl p-1 sm:p-2 overflow-x-auto max-w-[44vw] sm:max-w-none">
               {ASTRA_ORDER.map((id) => {
                 const m = ASTRA_CONFIG[id];
                 const active = hud.activeAstra === id;
@@ -454,7 +457,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 return (
                   <div
                     key={id}
-                    className={`relative w-14 sm:w-24 shrink-0 rounded-lg px-1.5 sm:px-2.5 py-1 sm:py-2 border transition ${
+                    className={`relative w-12 sm:w-24 shrink-0 rounded-lg px-1 sm:px-2.5 py-1 sm:py-2 border transition ${
                       active
                         ? "bg-amber-500/20 border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.25)]"
                         : "bg-white/5 border-white/10 opacity-85"
@@ -475,7 +478,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                           : "RDY"}
                       </span>
                     </div>
-                    <div className="text-[10px] sm:text-xs font-bold text-stone-100 mt-0.5 truncate">
+                    <div className="text-[9px] sm:text-xs font-bold text-stone-100 mt-0.5 truncate">
                       {m.name}
                     </div>
                     <div className="hidden sm:block font-devanagari text-[10px] text-stone-400 truncate">
