@@ -183,4 +183,14 @@ export function App() {
   );
 }
 
+.rotate-lock-overlay {
+  display: none;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate-lock-overlay {
+    display: flex;
+  }
+}
+
 export default App;
