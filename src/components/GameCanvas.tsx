@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { mobileInput, consumeMobileTriggers } from "../game/mobileInput";
+import {
+  createHealingShrines,
+  disposeHealingShrines,
+  HealingShrine,
+  updateHealingShrines,
+} from "../game/healingShrines";
 import * as THREE from "three";
 import {
   ASTRA_CONFIG,
@@ -414,7 +420,8 @@ const GameScene: React.FC<GameSceneProps> = ({
   onDefeat,
   onPauseRequest,
 }) => {
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
+  const shrinesRef = useRef<HealingShrine[]>([]);
 
   const ramaStateRef = useRef<RamaRenderState>({
     position: new THREE.Vector3(stage.playerStart[0], 0, stage.playerStart[1]),
@@ -556,20 +563,23 @@ const GameScene: React.FC<GameSceneProps> = ({
             group.kind === "kumbhakarna" ||
             group.kind === "ravana"
           ) {
-            // Place boss across the clearing in front of player
             sx = Math.max(10, Math.min(stage.arenaRadius - 10, px > 0 ? 18 : 20));
-            sz = (i === 0 ? 0 : (Math.random() - 0.5) * 14);
+            sz = i === 0 ? 0 : (Math.random() - 0.5) * 14;
           } else if (group.kind === "totem") {
             const angle = (i / Math.max(1, group.count)) * Math.PI * 2 + 0.5;
             const dist = 16 + (i % 2) * 8;
-            sx = Math.max(-stage.arenaRadius + 8, Math.min(stage.arenaRadius - 8, 12 + Math.cos(angle) * dist * 0.7));
-            sz = Math.max(-stage.arenaRadius + 8, Math.min(stage.arenaRadius - 8, Math.sin(angle) * dist * 0.85));
-            // Keep totem out of river channel
+            sx = Math.max(
+              -stage.arenaRadius + 8,
+              Math.min(stage.arenaRadius - 8, 12 + Math.cos(angle) * dist * 0.7)
+            );
+            sz = Math.max(
+              -stage.arenaRadius + 8,
+              Math.min(stage.arenaRadius - 8, Math.sin(angle) * dist * 0.85)
+            );
             if (getRiverSignedDist(sx, sz, stage) < 2.6) {
               sx += sx >= 0 ? 6 : -6;
             }
           } else {
-            // Freestyle spawns around clearing / task zone
             const anchorX = task.zonePos ? task.zonePos[0] : Math.max(8, px * 0.4 + 8);
             const anchorZ = task.zonePos ? task.zonePos[1] : pz * 0.4;
             const angle = Math.random() * Math.PI * 2;
@@ -577,13 +587,11 @@ const GameScene: React.FC<GameSceneProps> = ({
             sx = anchorX + Math.cos(angle) * r;
             sz = anchorZ + Math.sin(angle) * r;
 
-            // Clamp inside exploration boundary
             const d = Math.hypot(sx, sz);
             if (d > stage.arenaRadius - 6) {
               sx *= (stage.arenaRadius - 6) / d;
               sz *= (stage.arenaRadius - 6) / d;
             }
-            // Don't spawn right inside river or right on player
             if (getRiverSignedDist(sx, sz, stage) < 2.2) {
               sx += sx >= 0 ? 5.5 : -5.5;
             }
@@ -635,10 +643,17 @@ const GameScene: React.FC<GameSceneProps> = ({
     s.score += 350;
     s.hp = Math.min(s.maxHp, s.hp + 20);
     soundEngine.playTaskComplete();
-    emitPopup(ramaStateRef.current.position.clone().setY(ramaStateRef.current.position.y + 2.3), 20, false, {
-      isHeal: true,
-      label: "+20 PRANA",
-    });
+    emitPopup(
+      ramaStateRef.current.position
+        .clone()
+        .setY(ramaStateRef.current.position.y + 2.3),
+      20,
+      false,
+      {
+        isHeal: true,
+        label: "+20 PRANA",
+      }
+    );
 
     if (s.taskIndex + 1 < stage.tasks.length) {
       s.taskIndex++;
@@ -658,8 +673,13 @@ const GameScene: React.FC<GameSceneProps> = ({
     }
   };
 
-  // Reset stage state when stage or runKey changes
+  // Reset stage state + spawn Sacred Lotus / Healing Shrines when stage or runKey changes
   useEffect(() => {
+    if (shrinesRef.current.length > 0) {
+      disposeHealingShrines(scene, shrinesRef.current);
+      shrinesRef.current = [];
+    }
+
     const s = simRef.current;
     s.hp = 150;
     s.maxHp = 150;
@@ -709,6 +729,13 @@ const GameScene: React.FC<GameSceneProps> = ({
     ramaStateRef.current.activeAstra = "kodanda";
     ramaStateRef.current.invulnTimer = 0;
 
+    const shrineCoords: Array<[number, number, number]> = [
+      [startX + 4, getTerrainHeight(startX + 4, startZ - 6, stage), startZ - 6],
+      [16, getTerrainHeight(16, -18, stage), -18],
+      [-18, getTerrainHeight(-18, -32, stage), -32],
+    ];
+    shrinesRef.current = createHealingShrines(scene, shrineCoords);
+
     enemiesRef.current = [];
     vfxRef.current.projectiles.forEach((p) => (p.active = false));
     vfxRef.current.shockwaves.forEach((w) => (w.active = false));
@@ -720,8 +747,15 @@ const GameScene: React.FC<GameSceneProps> = ({
     if (phase === "playing") {
       soundEngine.playShankh();
     }
+
+    return () => {
+      if (shrinesRef.current.length > 0) {
+        disposeHealingShrines(scene, shrinesRef.current);
+        shrinesRef.current = [];
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage.id, runKey]);
+  }, [stage.id, runKey, scene]);
 
   const getCrosshairAimRay = () => {
     tmpAimOrigin.copy(camera.position);
@@ -747,7 +781,8 @@ const GameScene: React.FC<GameSceneProps> = ({
     }
 
     if (tmpAimDir.y < -0.02) {
-      const groundT = (ramaStateRef.current.position.y - tmpAimOrigin.y) / tmpAimDir.y;
+      const groundT =
+        (ramaStateRef.current.position.y - tmpAimOrigin.y) / tmpAimDir.y;
       if (groundT > 2 && groundT < bestDist) {
         bestDist = groundT;
       }
@@ -918,7 +953,6 @@ const GameScene: React.FC<GameSceneProps> = ({
 
     let finalDmg = rawDmg;
     let blocked = false;
-    // Yaksha Shield Sentinel mitigates frontal non-crit/non-vayuastra/non-brahmastra hits unless stunned
     if (
       enemy.kind === "yaksha_shield" &&
       !isCrit &&
@@ -951,14 +985,22 @@ const GameScene: React.FC<GameSceneProps> = ({
       enemy.position.y + enemy.hoverY + enemy.height * 0.85,
       enemy.position.z
     );
-    emitPopup(popupPos, dmg, isCrit, blocked ? { label: `${dmg} SHIELD` } : undefined);
+    emitPopup(
+      popupPos,
+      dmg,
+      isCrit,
+      blocked ? { label: `${dmg} SHIELD` } : undefined
+    );
 
     if (enemy.hp <= 0) {
       s.demonsSlain++;
-      s.score += (enemy.isBoss ? 1400 : enemy.kind === "totem" ? 250 : 130) + s.combo * 15;
-      s.brahmaCharge = Math.min(100, s.brahmaCharge + (enemy.isBoss ? 40 : 12));
+      s.score +=
+        (enemy.isBoss ? 1400 : enemy.kind === "totem" ? 250 : 130) + s.combo * 15;
+      s.brahmaCharge = Math.min(
+        100,
+        s.brahmaCharge + (enemy.isBoss ? 40 : 12)
+      );
 
-      // Task progress updates on kill
       const currentTask = stage.tasks[s.taskIndex];
       if (currentTask) {
         if (currentTask.kind === "kill_demons" && enemy.kind !== "totem") {
@@ -1032,7 +1074,6 @@ const GameScene: React.FC<GameSceneProps> = ({
         simRef.current.activeAstra = "brahmastra";
         ramaStateRef.current.activeAstra = "brahmastra";
       } else if (e.code === "Space") {
-        // Jump & Double Jump
         const s = simRef.current;
         if (!s.ended && !e.repeat && s.jumpsUsed < 2) {
           const isDouble = s.jumpsUsed === 1;
@@ -1048,7 +1089,9 @@ const GameScene: React.FC<GameSceneProps> = ({
               0.35
             );
             vfxRef.current.spawnBurst(
-              ramaStateRef.current.position.clone().setY(ramaStateRef.current.position.y + 0.3),
+              ramaStateRef.current.position
+                .clone()
+                .setY(ramaStateRef.current.position.y + 0.3),
               "#bae6fd",
               10,
               4.5,
@@ -1059,7 +1102,6 @@ const GameScene: React.FC<GameSceneProps> = ({
           }
         }
       } else if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
-        // Vayu Dodge Dash
         const s = simRef.current;
         if (s.dashTimer <= 0 && s.stamina >= 25 && !s.ended) {
           s.stamina -= 25;
@@ -1077,10 +1119,14 @@ const GameScene: React.FC<GameSceneProps> = ({
             -Math.sin(s.camYaw)
           );
           const dir = new THREE.Vector3();
-          if (keysRef.current["KeyW"] || keysRef.current["ArrowUp"]) dir.add(forward);
-          if (keysRef.current["KeyS"] || keysRef.current["ArrowDown"]) dir.sub(forward);
-          if (keysRef.current["KeyD"] || keysRef.current["ArrowRight"]) dir.add(right);
-          if (keysRef.current["KeyA"] || keysRef.current["ArrowLeft"]) dir.sub(right);
+          if (keysRef.current["KeyW"] || keysRef.current["ArrowUp"])
+            dir.add(forward);
+          if (keysRef.current["KeyS"] || keysRef.current["ArrowDown"])
+            dir.sub(forward);
+          if (keysRef.current["KeyD"] || keysRef.current["ArrowRight"])
+            dir.add(right);
+          if (keysRef.current["KeyA"] || keysRef.current["ArrowLeft"])
+            dir.sub(right);
           if (dir.lengthSq() < 0.01) dir.copy(forward);
           dir.normalize();
           s.dashDir.copy(dir);
@@ -1089,7 +1135,9 @@ const GameScene: React.FC<GameSceneProps> = ({
             0.36
           );
           vfxRef.current.spawnBurst(
-            ramaStateRef.current.position.clone().setY(ramaStateRef.current.position.y + 0.8),
+            ramaStateRef.current.position
+              .clone()
+              .setY(ramaStateRef.current.position.y + 0.8),
             "#fde047",
             14,
             6,
@@ -1130,19 +1178,19 @@ const GameScene: React.FC<GameSceneProps> = ({
       if (phase !== "playing") return;
       soundEngine.unlock();
 
-    if (e.button === 0) {
-     const isTouch =
-       "ontouchstart" in window || navigator.maxTouchPoints > 0;
-     if (!isTouch && document.pointerLockElement !== dom) {
-       try {
-         Promise.resolve(dom.requestPointerLock?.()).catch(() => {});
-       } catch {
-         // Pointer lock blocked in embedded view
-       }
-     }
-     simRef.current.isDrawing = true;
-     simRef.current.drawSoundPlayed = false;
-   } else if (e.button === 2) {
+      if (e.button === 0) {
+        const isTouch =
+          "ontouchstart" in window || navigator.maxTouchPoints > 0;
+        if (!isTouch && document.pointerLockElement !== dom) {
+          try {
+            Promise.resolve(dom.requestPointerLock?.()).catch(() => {});
+          } catch {
+            // Pointer lock blocked in embedded view
+          }
+        }
+        simRef.current.isDrawing = true;
+        simRef.current.drawSoundPlayed = false;
+      } else if (e.button === 2) {
         simRef.current.isFocusZoom = true;
       }
     };
@@ -1225,7 +1273,6 @@ const GameScene: React.FC<GameSceneProps> = ({
   // MAIN 60FPS SIMULATION LOOP (plus cinematic menu showcase camera)
   useFrame((state, rawDelta) => {
     if (phase === "menu") {
-      // Frame Shri Ram heroically on a scenic cliff boulder on the right third
       const t = state.clock.elapsedTime;
       const perch = stage.platforms.find(
         (p) => p.kind === "boulder" || p.kind === "pillar"
@@ -1249,7 +1296,6 @@ const GameScene: React.FC<GameSceneProps> = ({
         heroZ + 3.2
       );
       camera.position.lerp(tmpCamPos, 0.08);
-      // Look slightly left of Shri Ram so he stands cleanly on the right side of screen
       tmpLookAt.set(heroX - 1.65, heroY + 1.15, heroZ - 2.6);
       camera.lookAt(tmpLookAt);
       return;
@@ -1292,9 +1338,16 @@ const GameScene: React.FC<GameSceneProps> = ({
       s.dashTimer = 0.24;
       s.isDrawing = false;
       s.drawCharge = 0;
-      const dir = new THREE.Vector3(-Math.sin(s.camYaw), 0, -Math.cos(s.camYaw));
+      const dir = new THREE.Vector3(
+        -Math.sin(s.camYaw),
+        0,
+        -Math.cos(s.camYaw)
+      );
       s.dashDir.copy(dir);
-      ramaStateRef.current.invulnTimer = Math.max(ramaStateRef.current.invulnTimer, 0.36);
+      ramaStateRef.current.invulnTimer = Math.max(
+        ramaStateRef.current.invulnTimer,
+        0.36
+      );
       soundEngine.playDash();
     }
     if (mTrig.astra) {
@@ -1303,7 +1356,7 @@ const GameScene: React.FC<GameSceneProps> = ({
     if (mobileInput.attackHeld && !s.isDrawing && !s.ended) {
       s.isDrawing = true;
       s.drawSoundPlayed = false;
-   } else if (!mobileInput.attackHeld && s.isDrawing && !keysRef.current["KeyJ"]) {
+    } else if (!mobileInput.attackHeld && s.isDrawing && !keysRef.current["KeyJ"]) {
       releaseBowShot();
     }
 
@@ -1314,7 +1367,8 @@ const GameScene: React.FC<GameSceneProps> = ({
         }
       }
     );
-    if (s.lakshmanCooldown > 0) s.lakshmanCooldown = Math.max(0, s.lakshmanCooldown - dt);
+    if (s.lakshmanCooldown > 0)
+      s.lakshmanCooldown = Math.max(0, s.lakshmanCooldown - dt);
     if (s.parryTimer > 0) s.parryTimer = Math.max(0, s.parryTimer - dt);
     if (s.parryCooldown > 0) s.parryCooldown = Math.max(0, s.parryCooldown - dt);
     if (s.meleeTimer > 0) s.meleeTimer = Math.max(0, s.meleeTimer - dt);
@@ -1363,7 +1417,7 @@ const GameScene: React.FC<GameSceneProps> = ({
     const forward = tmpV1.set(-Math.sin(s.camYaw), 0, -Math.cos(s.camYaw));
     const right = tmpV2.set(Math.cos(s.camYaw), 0, -Math.sin(s.camYaw));
 
-  let inF = mobileInput.moveY ? -mobileInput.moveY : 0;
+    let inF = mobileInput.moveY ? -mobileInput.moveY : 0;
     let inR = mobileInput.moveX || 0;
     if (keysRef.current["KeyW"] || keysRef.current["ArrowUp"]) inF += 1;
     if (keysRef.current["KeyS"] || keysRef.current["ArrowDown"]) inF -= 1;
@@ -1371,7 +1425,7 @@ const GameScene: React.FC<GameSceneProps> = ({
     if (keysRef.current["KeyA"] || keysRef.current["ArrowLeft"]) inR -= 1;
     inF = THREE.MathUtils.clamp(inF, -1, 1);
     inR = THREE.MathUtils.clamp(inR, -1, 1);
-    
+
     if (s.dashTimer > 0) {
       s.dashTimer -= dt;
       rama.isDashing = true;
@@ -1413,7 +1467,6 @@ const GameScene: React.FC<GameSceneProps> = ({
       rama.yaw += diff * Math.min(1, dt * 14);
     }
 
-    // Clamp inside outer mountain exploration ring
     const distFromCenter = Math.hypot(rama.position.x, rama.position.z);
     const maxR = stage.arenaRadius - 1.5;
     if (distFromCenter > maxR) {
@@ -1421,10 +1474,8 @@ const GameScene: React.FC<GameSceneProps> = ({
       rama.position.z *= maxR / distFromCenter;
     }
 
-    // Resolve horizontal boulder/pillar side walls
     resolvePlatformSideCollision(rama.position, 0.52, stage);
 
-    // Apply Gravity & Mid-Air Aim Glide
     const aimingInAir = !s.grounded && (s.isDrawing || s.isFocusZoom) && s.vy < 0;
     const gravity = aimingInAir ? -11.5 : -24.0;
     s.vy += gravity * dt;
@@ -1443,6 +1494,38 @@ const GameScene: React.FC<GameSceneProps> = ({
       s.jumpsUsed = 0;
     } else if (rama.position.y > surface.y + 0.12) {
       s.grounded = false;
+    }
+
+    // Sacred Lotus Shrine PRANA Refill
+    if (shrinesRef.current.length > 0 && s.hp < s.maxHp) {
+      s.hp = updateHealingShrines(
+        shrinesRef.current,
+        dt,
+        s.stageElapsed,
+        rama.position,
+        s.hp,
+        s.maxHp,
+        (nextHp, healed, screenPos) => {
+          s.hp = nextHp;
+          soundEngine.playTaskComplete();
+          vfxRef.current.spawnShockwave(
+            rama.position.clone().setY(rama.position.y + 0.3),
+            "#4ade80",
+            3.2,
+            0.45
+          );
+          onPopup({
+            id: s.nextPopupId++,
+            amount: healed,
+            x: screenPos?.x ?? 50,
+            y: screenPos?.y ?? 42,
+            isHeal: true,
+            label: `+${healed} PRANA`,
+          });
+        },
+        camera,
+        { healAmount: 35, triggerRadius: 3.8, cooldownSeconds: 12 }
+      );
     }
 
     // River / Molten Moat Interaction
@@ -1469,7 +1552,11 @@ const GameScene: React.FC<GameSceneProps> = ({
         emitPopup(rama.position.clone().setY(rama.position.y + 2.0), 8, false, {
           label: "MOLTEN HEAT!",
         });
-      } else if (stage.waterType !== "lava" && s.waterTickAccum >= 0.35 && rama.speedRatio > 0.2) {
+      } else if (
+        stage.waterType !== "lava" &&
+        s.waterTickAccum >= 0.35 &&
+        rama.speedRatio > 0.2
+      ) {
         s.waterTickAccum = 0;
         vfxRef.current.spawnBurst(
           rama.position.clone().setY(rama.position.y + 0.15),
@@ -1593,7 +1680,6 @@ const GameScene: React.FC<GameSceneProps> = ({
         );
       }
 
-      // Ground / terrain impact
       const projGroundY = getTerrainHeight(p.position.x, p.position.z, stage);
       if (p.position.y <= projGroundY + 0.08) {
         p.position.y = projGroundY + 0.08;
@@ -1738,7 +1824,6 @@ const GameScene: React.FC<GameSceneProps> = ({
 
       e.yaw = Math.atan2(toPlayer.x, toPlayer.z);
 
-      // Boss phase 2 transition
       if (e.isBoss && e.phase === 1 && e.hp <= e.maxHp * 0.55) {
         e.phase = 2;
         e.speed *= 1.18;
@@ -1749,15 +1834,21 @@ const GameScene: React.FC<GameSceneProps> = ({
         soundEngine.playShankh();
       }
 
-      // Active telegraph execution
       if (e.telegraphTimer > 0) {
         e.telegraphTimer -= dt;
         if (e.telegraphTimer <= 0) {
           if (e.telegraphType === "pounce") {
-            // Stalker leap attack
             e.position.addScaledVector(toPlayer, Math.min(4.2, dist * 0.85));
             e.position.y = getTerrainHeight(e.position.x, e.position.z, stage);
-            vfxRef.current.spawnBurst(e.position.clone().setY(e.position.y + 0.6), "#22d3ee", 12, 6, 0.16, 4, 0.35);
+            vfxRef.current.spawnBurst(
+              e.position.clone().setY(e.position.y + 0.6),
+              "#22d3ee",
+              12,
+              6,
+              0.16,
+              4,
+              0.35
+            );
             if (rama.position.distanceTo(e.position) <= 2.4) {
               damagePlayer(14, e.position);
             }
@@ -1786,13 +1877,19 @@ const GameScene: React.FC<GameSceneProps> = ({
               s.shake = Math.max(s.shake, 0.25);
             }
             const groundY = getTerrainHeight(rama.position.x, rama.position.z, stage);
-            const jumpedOver = e.telegraphType === "slam" && rama.position.y > groundY + 1.1;
+            const jumpedOver =
+              e.telegraphType === "slam" && rama.position.y > groundY + 1.1;
             if (hitDist <= e.telegraphRadius) {
               if (jumpedOver) {
-                emitPopup(rama.position.clone().setY(rama.position.y + 2.1), 0, true, {
-                  isParry: true,
-                  label: "JUMP DODGE!",
-                });
+                emitPopup(
+                  rama.position.clone().setY(rama.position.y + 2.1),
+                  0,
+                  true,
+                  {
+                    isParry: true,
+                    label: "JUMP DODGE!",
+                  }
+                );
               } else {
                 damagePlayer(
                   e.isBoss ? 24 : e.kind === "brute" ? 20 : 15,
@@ -1811,11 +1908,18 @@ const GameScene: React.FC<GameSceneProps> = ({
       e.attackTimer -= dt;
 
       if (e.kind === "totem") {
-        // Stationary totem pulses arcane bolts if player is within range
         if (e.attackTimer <= 0 && dist < 34) {
           e.attackTimer = e.attackCooldown;
-          const origin = new THREE.Vector3(e.position.x, e.position.y + 1.8, e.position.z);
-          const aim = rama.position.clone().setY(rama.position.y + 1.15).sub(origin).normalize();
+          const origin = new THREE.Vector3(
+            e.position.x,
+            e.position.y + 1.8,
+            e.position.z
+          );
+          const aim = rama.position
+            .clone()
+            .setY(rama.position.y + 1.15)
+            .sub(origin)
+            .normalize();
           vfxRef.current.spawnProjectile({
             fromPlayer: false,
             astra: "enemy_bolt",
@@ -1827,17 +1931,26 @@ const GameScene: React.FC<GameSceneProps> = ({
             color: "#a855f7",
           });
         }
-      } else if (e.kind === "archer" || e.kind === "flyer" || e.kind === "agni_mage") {
+      } else if (
+        e.kind === "archer" ||
+        e.kind === "flyer" ||
+        e.kind === "agni_mage"
+      ) {
         const idealMin = e.kind === "flyer" ? 10 : 13;
         const idealMax = e.kind === "flyer" ? 20 : 23;
-        const strafe = tmpV2.set(-toPlayer.z, 0, toPlayer.x).multiplyScalar(
-          Math.sin(s.stageElapsed * 1.4 + e.seed) * 0.6
-        );
+        const strafe = tmpV2
+          .set(-toPlayer.z, 0, toPlayer.x)
+          .multiplyScalar(Math.sin(s.stageElapsed * 1.4 + e.seed) * 0.6);
 
         if (dist > idealMax) {
           e.velocity.copy(toPlayer).add(strafe).normalize().multiplyScalar(e.speed);
         } else if (dist < idealMin) {
-          e.velocity.copy(toPlayer).negate().add(strafe).normalize().multiplyScalar(e.speed);
+          e.velocity
+            .copy(toPlayer)
+            .negate()
+            .add(strafe)
+            .normalize()
+            .multiplyScalar(e.speed);
         } else {
           e.velocity.copy(strafe).normalize().multiplyScalar(e.speed * 0.65);
         }
@@ -1850,7 +1963,11 @@ const GameScene: React.FC<GameSceneProps> = ({
             e.position.y + e.hoverY + 1.4,
             e.position.z
           );
-          const aim = rama.position.clone().setY(rama.position.y + 1.15).sub(origin).normalize();
+          const aim = rama.position
+            .clone()
+            .setY(rama.position.y + 1.15)
+            .sub(origin)
+            .normalize();
           vfxRef.current.spawnProjectile({
             fromPlayer: false,
             astra: e.kind === "agni_mage" ? "fireball" : "enemy_bolt",
@@ -1868,10 +1985,9 @@ const GameScene: React.FC<GameSceneProps> = ({
           });
         }
       } else if (e.kind === "stalker") {
-        // Circling + Pounce leap
-        const strafe = tmpV2.set(-toPlayer.z, 0, toPlayer.x).multiplyScalar(
-          Math.sin(s.stageElapsed * 2.4 + e.seed) * 0.55
-        );
+        const strafe = tmpV2
+          .set(-toPlayer.z, 0, toPlayer.x)
+          .multiplyScalar(Math.sin(s.stageElapsed * 2.4 + e.seed) * 0.55);
         if (dist > 5.0) {
           e.velocity.copy(toPlayer).add(strafe).normalize().multiplyScalar(e.speed);
           e.position.addScaledVector(e.velocity, dt);
@@ -1885,7 +2001,11 @@ const GameScene: React.FC<GameSceneProps> = ({
           e.velocity.copy(strafe).normalize().multiplyScalar(e.speed * 0.6);
           e.position.addScaledVector(e.velocity, dt);
         }
-      } else if (e.kind === "marauder" || e.kind === "yaksha_shield" || e.kind === "brute") {
+      } else if (
+        e.kind === "marauder" ||
+        e.kind === "yaksha_shield" ||
+        e.kind === "brute"
+      ) {
         const reach = e.kind === "brute" ? 3.2 : 2.25;
         if (dist > reach) {
           e.velocity.copy(toPlayer).multiplyScalar(e.speed);
@@ -1959,7 +2079,6 @@ const GameScene: React.FC<GameSceneProps> = ({
         }
       }
 
-      // Ground-hug enemy to sculpted terrain & keep inside mountain rim
       const ed = Math.hypot(e.position.x, e.position.z);
       if (ed > stage.arenaRadius - 2) {
         e.position.x *= (stage.arenaRadius - 2) / ed;
@@ -1967,7 +2086,11 @@ const GameScene: React.FC<GameSceneProps> = ({
       }
       e.position.y = getTerrainHeight(e.position.x, e.position.z, stage);
       if (e.telegraphTimer > 0) {
-        e.telegraphPos.y = getTerrainHeight(e.telegraphPos.x, e.telegraphPos.z, stage);
+        e.telegraphPos.y = getTerrainHeight(
+          e.telegraphPos.x,
+          e.telegraphPos.z,
+          stage
+        );
       }
     }
 
@@ -1992,8 +2115,9 @@ const GameScene: React.FC<GameSceneProps> = ({
       } else if (currentTask.kind === "kill_demons") {
         if (s.taskProgress >= currentTask.targetCount) {
           completeCurrentTask();
-        } else if (enemiesRef.current.filter((e) => e.kind !== "totem").length === 0) {
-          // Top up remaining demons if needed so task never stalls
+        } else if (
+          enemiesRef.current.filter((e) => e.kind !== "totem").length === 0
+        ) {
           const remaining = currentTask.targetCount - s.taskProgress;
           const extra = Math.min(remaining, 3);
           const extraTask: StageTask = {
@@ -2046,7 +2170,6 @@ const GameScene: React.FC<GameSceneProps> = ({
     }
 
     if (!p.fromPlayer) {
-      // Enemy fireball AoE check
       if (ramaStateRef.current.position.distanceTo(p.position) <= p.aoeRadius) {
         damagePlayer(p.damage * 0.75, p.position);
       }
@@ -2121,7 +2244,12 @@ const GameScene: React.FC<GameSceneProps> = ({
     const tasks: TaskHudItem[] = stage.tasks.map((t, idx) => ({
       id: t.id,
       title: t.title,
-      progress: idx < s.taskIndex ? t.targetCount : idx === s.taskIndex ? s.taskProgress : 0,
+      progress:
+        idx < s.taskIndex
+          ? t.targetCount
+          : idx === s.taskIndex
+          ? s.taskProgress
+          : 0,
       target: t.targetCount,
       done: s.completedTasks.includes(t.id) || idx < s.taskIndex,
       active: idx === s.taskIndex && !s.ended,
