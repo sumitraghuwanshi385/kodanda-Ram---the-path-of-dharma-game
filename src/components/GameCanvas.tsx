@@ -729,11 +729,30 @@ const GameScene: React.FC<GameSceneProps> = ({
     ramaStateRef.current.activeAstra = "kodanda";
     ramaStateRef.current.invulnTimer = 0;
 
-    const shrineCoords: Array<[number, number, number]> = [
-      [startX + 4, getTerrainHeight(startX + 4, startZ - 6, stage), startZ - 6],
-      [16, getTerrainHeight(16, -18, stage), -18],
-      [-18, getTerrainHeight(-18, -32, stage), -32],
+    const candidateShrines: Array<[number, number]> = [
+      [startX + 4, startZ - 4],
+      [stage.tasks[0]?.zonePos?.[0] ?? 16, (stage.tasks[0]?.zonePos?.[1] ?? 4) - 6],
+      [stage.platforms.find((p) => p.kind === "bridge")?.x ?? 0, -22],
     ];
+    const shrineCoords: Array<[number, number, number]> = candidateShrines.map(
+      ([cx, cz]) => {
+        let sx = cx;
+        let sz = cz;
+        if (getRiverSignedDist(sx, sz, stage) < stage.riverWidth * 0.5 + 2.5) {
+          const riverCenterX = Math.sin(sz * stage.riverCurveFreq) * stage.riverCurveAmp;
+          sx = riverCenterX + (sx >= riverCenterX ? 1 : -1) * (stage.riverWidth * 0.5 + 4.2);
+        }
+        const dist = Math.hypot(sx, sz);
+        const maxR = stage.arenaRadius - 6;
+        if (dist > maxR) {
+          sx *= maxR / dist;
+          sz *= maxR / dist;
+        }
+        const terrainY = getTerrainHeight(sx, sz, stage);
+        const surface = getWalkableSurfaceY(sx, sz, terrainY + 0.5, stage);
+        return [sx, surface.y, sz];
+      }
+    );
     shrinesRef.current = createHealingShrines(scene, shrineCoords);
 
     enemiesRef.current = [];
