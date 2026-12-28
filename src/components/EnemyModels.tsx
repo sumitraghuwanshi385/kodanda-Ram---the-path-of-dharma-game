@@ -148,6 +148,7 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
   const leftWingRef = useRef<THREE.Mesh>(null);
   const rightWingRef = useRef<THREE.Mesh>(null);
   const orbitGroupRef = useRef<THREE.Group>(null);
+  const ravanaHeadsRef = useRef<THREE.Group>(null);
   const hpFillRef = useRef<THREE.Mesh>(null);
   const hpGroupRef = useRef<THREE.Group>(null);
   const telegraphMeshRef = useRef<THREE.Mesh>(null);
@@ -158,13 +159,13 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
     const offsets = [-4, -3, -2, -1, 1, 2, 3, 4, 0];
     offsets.forEach((idx, i) => {
       if (i === 8) {
-        arr.push({ x: 0, y: 0.34, z: -0.22, ry: 0 });
+        arr.push({ x: 0, y: 0.38, z: -0.24, ry: 0 });
       } else {
         arr.push({
-          x: idx * 0.2,
-          y: -Math.abs(idx) * 0.02,
-          z: -Math.abs(idx) * 0.04,
-          ry: idx * 0.14,
+          x: idx * 0.24,
+          y: 0.04 - Math.abs(idx) * 0.03,
+          z: -0.06 - Math.abs(idx) * 0.05,
+          ry: idx * 0.16,
         });
       }
     });
@@ -179,7 +180,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
     groupRef.current.position.copy(live.position);
     groupRef.current.rotation.y = live.yaw;
 
-    // Subtle walk / hover / totem spin animation
     if (bodyRef.current) {
       if (live.kind === "flyer") {
         bodyRef.current.position.y = live.hoverY + Math.sin(t * 4.5) * 0.22;
@@ -203,19 +203,20 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
       bodyRef.current.scale.setScalar(s * scaleMult);
     }
 
-    // Wing flap for flyers
+    if (ravanaHeadsRef.current) {
+      ravanaHeadsRef.current.rotation.y = Math.sin(t * 1.6) * 0.08;
+    }
+
     if (leftWingRef.current && rightWingRef.current) {
       const flap = Math.sin(t * 11) * 0.55;
       leftWingRef.current.rotation.z = 0.25 + flap;
       rightWingRef.current.rotation.z = -0.25 - flap;
     }
 
-    // Orbiting fire orbs / totem rune rings
     if (orbitGroupRef.current) {
       orbitGroupRef.current.rotation.y = t * 2.6;
     }
 
-    // Weapon swing during attack telegraph / strike
     if (rightArmRef.current) {
       if (live.telegraphTimer > 0) {
         const p =
@@ -230,7 +231,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
       }
     }
 
-    // World-space HP bar (non-bosses when damaged)
     if (hpGroupRef.current && hpFillRef.current) {
       const showHp = !live.isBoss && live.hp < live.maxHp;
       hpGroupRef.current.visible = showHp;
@@ -242,7 +242,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
       }
     }
 
-    // Telegraph ring on ground
     if (telegraphMeshRef.current) {
       const showTel = live.telegraphTimer > 0 && live.telegraphRadius > 0;
       telegraphMeshRef.current.visible = showTel;
@@ -273,7 +272,7 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
     enemy.kind === "kumbhakarna"
       ? 2.05
       : enemy.kind === "ravana"
-      ? 1.48
+      ? 1.56
       : enemy.kind === "maricha"
       ? 1.32
       : enemy.kind === "brute"
@@ -284,7 +283,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
 
   return (
     <group ref={groupRef}>
-      {/* Ground Telegraph Danger Circle */}
       <mesh
         ref={telegraphMeshRef}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -294,7 +292,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
         <ringGeometry args={[0.15, 1, 28]} />
       </mesh>
 
-      {/* Non-boss floating HP bar */}
       <group
         ref={hpGroupRef}
         position={[0, enemy.hoverY + enemy.height + 0.55, 0]}
@@ -308,7 +305,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
         </mesh>
       </group>
 
-      {/* Burn / Hit Status Halo */}
       <mesh
         ref={flashRingRef}
         position={[0, enemy.hoverY + (enemy.kind === "flyer" ? 0.1 : 0.9), 0]}
@@ -410,27 +406,22 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
           </group>
         )}
 
-        {/* NEW DEMON 1: Chhaya Pishacha (Fast Shadow Stalker) */}
         {enemy.kind === "stalker" && (
           <group>
-            {/* Hunched agile torso */}
             <mesh position={[0, 0.72, 0.08]} rotation={[0.55, 0, 0]} material={MAT_STALKER_SKIN} castShadow>
               <cylinderGeometry args={[0.22, 0.15, 0.78, 8]} />
             </mesh>
-            {/* Digitigrade legs */}
             <mesh position={[-0.18, 0.34, -0.08]} rotation={[-0.25, 0, 0]} material={MAT_STALKER_SKIN} castShadow>
               <cylinderGeometry args={[0.08, 0.05, 0.68, 7]} />
             </mesh>
             <mesh position={[0.18, 0.34, -0.08]} rotation={[-0.25, 0, 0]} material={MAT_STALKER_SKIN} castShadow>
               <cylinderGeometry args={[0.08, 0.05, 0.68, 7]} />
             </mesh>
-            {/* Dorsal spine spikes */}
             {[0.65, 0.84, 1.0].map((sy, idx) => (
               <mesh key={idx} position={[0, sy, -0.15 - idx * 0.04]} rotation={[-0.8, 0, 0]} material={MAT_EYE_CYAN}>
                 <coneGeometry args={[0.04, 0.22, 4]} />
               </mesh>
             ))}
-            {/* Prowling Head + Cyan Predator Eyes */}
             <group position={[0, 1.08, 0.36]}>
               <mesh material={MAT_STALKER_SKIN} castShadow>
                 <sphereGeometry args={[0.19, 9, 8]} />
@@ -442,7 +433,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
                 <sphereGeometry args={[0.028, 6, 6]} />
               </mesh>
             </group>
-            {/* Long Razor Claws */}
             <group ref={rightArmRef} position={[-0.26, 0.85, 0.18]}>
               <mesh position={[0, -0.25, 0.2]} rotation={[0.8, 0, 0]} material={MAT_DARK_METAL}>
                 <coneGeometry args={[0.055, 0.56, 5]} />
@@ -454,7 +444,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
           </group>
         )}
 
-        {/* NEW DEMON 2: Krodha Juggernaut (Heavy Horned Brute) */}
         {enemy.kind === "brute" && (
           <group>
             <mesh position={[-0.22, 0.44, 0]} material={MAT_DARK_METAL} castShadow>
@@ -463,18 +452,15 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
             <mesh position={[0.22, 0.44, 0]} material={MAT_DARK_METAL} castShadow>
               <cylinderGeometry args={[0.14, 0.11, 0.88, 8]} />
             </mesh>
-            {/* Massive Broad Torso */}
             <mesh position={[0, 1.18, 0]} material={MAT_BRUTE_SKIN} castShadow>
               <cylinderGeometry args={[0.45, 0.3, 0.82, 10]} />
             </mesh>
-            {/* Spiked Shoulder Boulders */}
             <mesh position={[-0.48, 1.48, 0]} material={MAT_DARK_METAL} castShadow>
               <dodecahedronGeometry args={[0.22, 0]} />
             </mesh>
             <mesh position={[0.48, 1.48, 0]} material={MAT_DARK_METAL} castShadow>
               <dodecahedronGeometry args={[0.22, 0]} />
             </mesh>
-            {/* Head + Boar Tusks + Giant Curved Horns */}
             <group position={[0, 1.72, 0.06]}>
               <mesh material={MAT_BRUTE_SKIN} castShadow>
                 <sphereGeometry args={[0.23, 10, 8]} />
@@ -498,7 +484,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
                 <sphereGeometry args={[0.028, 6, 6]} />
               </mesh>
             </group>
-            {/* Giant Spiked War Club */}
             <group ref={rightArmRef} position={[-0.5, 1.38, 0]}>
               <mesh position={[0, -0.35, 0.15]} material={MAT_DARK_METAL} castShadow>
                 <cylinderGeometry args={[0.06, 0.09, 0.95, 8]} />
@@ -510,7 +495,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
           </group>
         )}
 
-        {/* NEW DEMON 3: Jwala Agni-Shaman (Floating Fire Mage with Orbiting Orbs) */}
         {enemy.kind === "agni_mage" && (
           <group>
             <mesh position={[0, 0.75, 0]} material={MAT_AGNI_ROBE} castShadow>
@@ -519,7 +503,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
             <mesh position={[0, 1.58, 0]} material={MAT_DARK_METAL} castShadow>
               <sphereGeometry args={[0.2, 10, 8]} />
             </mesh>
-            {/* Flame Crown */}
             <mesh position={[0, 1.85, 0]} material={MAT_FIRE_ORB}>
               <coneGeometry args={[0.16, 0.34, 6]} />
             </mesh>
@@ -529,7 +512,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
             <mesh position={[0.06, 1.59, 0.17]} material={MAT_EYE_GOLD}>
               <sphereGeometry args={[0.026, 6, 6]} />
             </mesh>
-            {/* Flaming Trident Staff */}
             <group ref={rightArmRef} position={[-0.36, 1.25, 0.15]}>
               <mesh position={[0, -0.1, 0]} material={MAT_GOLD}>
                 <cylinderGeometry args={[0.028, 0.028, 1.45, 6]} />
@@ -538,7 +520,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
                 <octahedronGeometry args={[0.12, 0]} />
               </mesh>
             </group>
-            {/* 3 Orbiting Fire Orbs */}
             <group ref={orbitGroupRef} position={[0, 1.2, 0]}>
               {[0, 1, 2].map((idx) => {
                 const a = (idx / 3) * Math.PI * 2;
@@ -556,7 +537,6 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
           </group>
         )}
 
-        {/* NEW DEMON 4: Lanka Yaksha Shield Sentinel */}
         {enemy.kind === "yaksha_shield" && (
           <group>
             <mesh position={[-0.17, 0.45, 0]} material={MAT_DARK_METAL} castShadow>
@@ -582,11 +562,9 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
                 <sphereGeometry args={[0.025, 6, 6]} />
               </mesh>
             </group>
-            {/* Glowing Hexagonal Energy Shield */}
             <mesh position={[0.38, 1.18, 0.36]} rotation={[0, -0.25, 0]} material={MAT_YAKSHA_SHIELD}>
               <cylinderGeometry args={[0.52, 0.52, 0.06, 6]} />
             </mesh>
-            {/* Golden Spear */}
             <group ref={rightArmRef} position={[-0.36, 1.35, 0]}>
               <mesh position={[0, -0.1, 0.35]} rotation={[Math.PI / 2, 0, 0]} material={MAT_GOLD}>
                 <cylinderGeometry args={[0.028, 0.028, 1.35, 6]} />
@@ -595,21 +573,17 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
           </group>
         )}
 
-        {/* NEW WORLD TARGET: Maya Illusion Totem */}
         {enemy.kind === "totem" && (
           <group>
-            {/* Stone Pedestal */}
             <mesh position={[0, 0.35, 0]} material={MAT_TOTEM_OBSIDIAN} castShadow>
               <cylinderGeometry args={[0.68, 0.88, 0.7, 6]} />
             </mesh>
-            {/* Floating Obsidian Obelisk Crystal */}
             <mesh position={[0, 1.75, 0]} material={MAT_TOTEM_OBSIDIAN} castShadow>
               <octahedronGeometry args={[0.62, 0]} />
             </mesh>
             <mesh position={[0, 1.75, 0]} material={MAT_TOTEM_CRYSTAL}>
               <octahedronGeometry args={[0.34, 0]} />
             </mesh>
-            {/* Spinning Rune Rings */}
             <group ref={orbitGroupRef} position={[0, 1.75, 0]}>
               <mesh rotation={[Math.PI / 3, 0, 0]} material={MAT_EYE_VIOLET}>
                 <torusGeometry args={[0.92, 0.045, 6, 20]} />
@@ -695,65 +669,70 @@ const SingleEnemyMesh: React.FC<SingleEnemyMeshProps> = ({
 
         {enemy.kind === "ravana" && (
           <group>
-            <mesh position={[0, 1.05, -0.26]} rotation={[0.15, 0, 0]} material={MAT_RAVANA_CAPE} castShadow>
-              <boxGeometry args={[0.92, 1.5, 0.06]} />
+            <mesh position={[0, 1.05, -0.28]} rotation={[0.15, 0, 0]} material={MAT_RAVANA_CAPE} castShadow>
+              <boxGeometry args={[1.05, 1.58, 0.06]} />
             </mesh>
-            <mesh position={[-0.18, 0.45, 0]} material={MAT_DARK_METAL} castShadow>
-              <cylinderGeometry args={[0.11, 0.085, 0.9, 10]} />
+            <mesh position={[-0.19, 0.45, 0]} material={MAT_DARK_METAL} castShadow>
+              <cylinderGeometry args={[0.115, 0.09, 0.9, 10]} />
             </mesh>
-            <mesh position={[0.18, 0.45, 0]} material={MAT_DARK_METAL} castShadow>
-              <cylinderGeometry args={[0.11, 0.085, 0.9, 10]} />
+            <mesh position={[0.19, 0.45, 0]} material={MAT_DARK_METAL} castShadow>
+              <cylinderGeometry args={[0.115, 0.09, 0.9, 10]} />
             </mesh>
             <mesh position={[0, 1.22, 0]} material={MAT_RAVANA_ARMOR} castShadow>
-              <cylinderGeometry args={[0.38, 0.25, 0.82, 12]} />
+              <cylinderGeometry args={[0.41, 0.27, 0.85, 12]} />
             </mesh>
-            <mesh position={[-0.44, 1.54, 0]} material={MAT_GOLD} castShadow>
-              <sphereGeometry args={[0.18, 10, 8]} />
+            {/* Sovereign Golden Aura Ring */}
+            <mesh position={[0, 1.62, -0.18]} material={MAT_GOLD}>
+              <torusGeometry args={[0.88, 0.035, 8, 28]} />
             </mesh>
-            <mesh position={[0.44, 1.54, 0]} material={MAT_GOLD} castShadow>
-              <sphereGeometry args={[0.18, 10, 8]} />
+            <mesh position={[-0.48, 1.56, 0]} material={MAT_GOLD} castShadow>
+              <sphereGeometry args={[0.2, 10, 8]} />
             </mesh>
-            <group position={[0, 1.85, 0]}>
+            <mesh position={[0.48, 1.56, 0]} material={MAT_GOLD} castShadow>
+              <sphereGeometry args={[0.2, 10, 8]} />
+            </mesh>
+            {/* 10-Headed Dashanan Crown Group (1 Main + 9 Surrounding Heads) */}
+            <group ref={ravanaHeadsRef} position={[0, 1.88, 0]}>
               <mesh material={MAT_MARAUDER_SKIN} castShadow>
-                <sphereGeometry args={[0.19, 12, 10]} />
+                <sphereGeometry args={[0.22, 12, 10]} />
               </mesh>
-              <mesh position={[0, 0.24, 0]} material={MAT_GOLD} castShadow>
-                <coneGeometry args={[0.15, 0.34, 8]} />
+              <mesh position={[0, 0.28, 0]} material={MAT_GOLD} castShadow>
+                <coneGeometry args={[0.18, 0.4, 8]} />
               </mesh>
-              <mesh position={[-0.06, 0.04, 0.17]} material={MAT_EYE_RED}>
-                <sphereGeometry args={[0.026, 6, 6]} />
+              <mesh position={[-0.07, 0.04, 0.2]} material={MAT_EYE_RED}>
+                <sphereGeometry args={[0.03, 6, 6]} />
               </mesh>
-              <mesh position={[0.06, 0.04, 0.17]} material={MAT_EYE_RED}>
-                <sphereGeometry args={[0.026, 6, 6]} />
+              <mesh position={[0.07, 0.04, 0.2]} material={MAT_EYE_RED}>
+                <sphereGeometry args={[0.03, 6, 6]} />
               </mesh>
               {ravanaSideHeads.map((h, i) => (
                 <group
                   key={i}
                   position={[h.x, h.y, h.z]}
                   rotation={[0, h.ry, 0]}
-                  scale={0.62}
+                  scale={0.72}
                 >
-                  <mesh material={MAT_MARAUDER_SKIN}>
-                    <sphereGeometry args={[0.17, 8, 8]} />
+                  <mesh material={MAT_MARAUDER_SKIN} castShadow>
+                    <sphereGeometry args={[0.18, 8, 8]} />
                   </mesh>
-                  <mesh position={[0, 0.22, 0]} material={MAT_GOLD}>
-                    <coneGeometry args={[0.13, 0.28, 6]} />
+                  <mesh position={[0, 0.24, 0]} material={MAT_GOLD}>
+                    <coneGeometry args={[0.14, 0.32, 6]} />
                   </mesh>
-                  <mesh position={[-0.05, 0.03, 0.15]} material={MAT_EYE_RED}>
-                    <sphereGeometry args={[0.022, 5, 5]} />
+                  <mesh position={[-0.055, 0.03, 0.16]} material={MAT_EYE_RED}>
+                    <sphereGeometry args={[0.024, 5, 5]} />
                   </mesh>
-                  <mesh position={[0.05, 0.03, 0.15]} material={MAT_EYE_RED}>
-                    <sphereGeometry args={[0.022, 5, 5]} />
+                  <mesh position={[0.055, 0.03, 0.16]} material={MAT_EYE_RED}>
+                    <sphereGeometry args={[0.024, 5, 5]} />
                   </mesh>
                 </group>
               ))}
             </group>
-            <group ref={rightArmRef} position={[-0.45, 1.48, 0]}>
+            <group ref={rightArmRef} position={[-0.48, 1.48, 0]}>
               <mesh position={[0, -0.24, 0.12]} material={MAT_RAVANA_ARMOR}>
-                <cylinderGeometry args={[0.075, 0.065, 0.48, 8]} />
+                <cylinderGeometry args={[0.08, 0.07, 0.5, 8]} />
               </mesh>
-              <mesh position={[0, -0.45, 0.56]} rotation={[Math.PI / 2, 0, 0]} material={MAT_EYE_GOLD}>
-                <boxGeometry args={[0.06, 1.2, 0.12]} />
+              <mesh position={[0, -0.45, 0.58]} rotation={[Math.PI / 2, 0, 0]} material={MAT_EYE_GOLD}>
+                <boxGeometry args={[0.07, 1.28, 0.13]} />
               </mesh>
             </group>
           </group>
