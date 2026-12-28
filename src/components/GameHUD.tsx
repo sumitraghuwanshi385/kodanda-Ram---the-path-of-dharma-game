@@ -550,54 +550,64 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       )}
 
       {/* CENTERED CHAPTER EXPLANATION OVERLAY (Start of Chapter or Mid-Chapter Boss Story) */}
+     {/* CENTERED CHAPTER EXPLANATION OVERLAY (Start of Chapter or Mid-Chapter Boss Story) */}
       {(phase === "chapter_intro" || phase === "chapter_mid") && (
-        <div className="pointer-events-auto fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-6">
-          <div className="max-w-xl w-full bg-gradient-to-b from-[#131914] to-[#0a0f0c] border border-amber-400/50 rounded-3xl p-8 text-center space-y-5 shadow-[0_0_60px_rgba(245,158,11,0.2)]">
-            <div className="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-[11px] uppercase tracking-[0.22em] text-amber-300 font-semibold">
-              {phase === "chapter_intro"
-                ? `Chapter ${stage.index + 1} · ${stage.riverName}`
-                : "Chapter Story · Boss Awakening"}
+        <div className="pointer-events-auto fixed inset-0 z-40 bg-black/75 backdrop-blur-md overflow-y-auto px-3 py-2.5 sm:p-6 flex items-start sm:items-center justify-center">
+          <div className="my-auto max-w-xl sm:max-w-3xl w-full max-h-[92dvh] overflow-y-auto bg-gradient-to-b from-[#131914] to-[#0a0f0c] border border-amber-400/50 rounded-2xl sm:rounded-3xl p-3.5 sm:p-8 text-center space-y-2 sm:space-y-5 shadow-[0_0_60px_rgba(245,158,11,0.2)]">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="inline-block px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-[9px] sm:text-[11px] uppercase tracking-[0.18em] text-amber-300 font-semibold">
+                {phase === "chapter_intro"
+                  ? `Chapter ${stage.index + 1} · ${stage.riverName}`
+                  : "Chapter Story · Boss Awakening"}
+              </div>
+              <div className="font-devanagari text-amber-400 text-xs sm:text-base">
+                {phase === "chapter_intro"
+                  ? stage.chapterIntro.sanskrit
+                  : stage.midChapterStory.sanskrit}
+              </div>
             </div>
-            <div className="font-devanagari text-amber-400 text-base">
-              {phase === "chapter_intro"
-                ? stage.chapterIntro.sanskrit
-                : stage.midChapterStory.sanskrit}
-            </div>
-            <h2 className="font-display text-4xl md:text-5xl font-bold text-amber-100 leading-tight">
+
+            <h2 className="font-display text-xl sm:text-5xl font-bold text-amber-100 leading-tight">
               {phase === "chapter_intro"
                 ? stage.chapterIntro.heading
                 : stage.midChapterStory.heading}
             </h2>
-            <p className="text-sm md:text-base text-stone-200 leading-relaxed">
+
+            <p className="text-[11px] sm:text-base text-stone-200 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
               {phase === "chapter_intro"
                 ? stage.chapterIntro.body
                 : stage.midChapterStory.body}
             </p>
-            <div className="bg-black/45 border border-amber-500/30 rounded-xl px-4 py-3 text-xs md:text-sm text-amber-200 font-medium">
+
+            <div className="bg-black/45 border border-amber-500/30 rounded-lg sm:rounded-xl px-3 py-1.5 sm:px-4 sm:py-3 text-[10px] sm:text-sm text-amber-200 font-medium">
               {phase === "chapter_intro"
                 ? stage.chapterIntro.highlight
                 : stage.midChapterStory.highlight}
             </div>
 
             {phase === "chapter_intro" && (
-              <div className="text-left bg-white/[0.03] border border-white/10 rounded-xl p-3.5 space-y-1.5 text-xs text-stone-300">
-                <div className="text-amber-300 font-bold uppercase tracking-wider text-[10px]">
+              <div className="text-left bg-white/[0.03] border border-white/10 rounded-lg sm:rounded-xl p-2 sm:p-3.5 space-y-1 sm:space-y-1.5 text-[10px] sm:text-xs text-stone-300">
+                <div className="text-amber-300 font-bold uppercase tracking-wider text-[9px] sm:text-[10px]">
                   Chapter Tasks
                 </div>
-                {stage.tasks.map((t, i) => (
-                  <div key={t.id} className="flex items-start gap-2">
-                    <span className="text-amber-400 font-bold">{i + 1}.</span>
-                    <span>
-                      <strong className="text-stone-100">{t.title}</strong> — {t.description}
-                    </span>
-                  </div>
-                ))}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                  {stage.tasks.map((t, i) => (
+                    <div key={t.id} className="flex items-start gap-1.5">
+                      <span className="text-amber-400 font-bold shrink-0">{i + 1}.</span>
+                      <span className="truncate sm:whitespace-normal">
+                        <strong className="text-stone-100">{t.title}</strong>
+                        <span className="hidden sm:inline"> — {t.description}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
             <button
+              type="button"
               onClick={onBeginPlaying}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-extrabold text-sm tracking-wide transition shadow-lg cursor-pointer"
+              className="sticky bottom-0 w-full py-2.5 sm:py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-extrabold text-xs sm:text-sm tracking-wide transition shadow-lg cursor-pointer"
             >
               {phase === "chapter_intro"
                 ? "Enter the Wilds & Begin Tasks →"
