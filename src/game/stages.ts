@@ -279,7 +279,7 @@ export const STAGES: StageConfig[] = [
       body: "The Royal Guard is broken! Blazing in golden armor with ten crowned heads and the Chandrahas sword, Dashanan Ravana descends onto the citadel grounds for the decisive battle!",
       highlight: "Final Task: Defeat Dashanan Ravana to liberate Sita and restore Dharma!",
     },
-    tasks: [
+ tasks: [
       {
         id: "lanka_moat",
         kind: "reach_zone",
@@ -289,34 +289,29 @@ export const STAGES: StageConfig[] = [
         zonePos: [18, 2],
         zoneRadius: 6.0,
         spawns: [
-          { kind: "yaksha_shield", count: 2, spreadRadius: 14 },
-          { kind: "agni_mage", count: 2, spreadRadius: 15 },
+          { kind: "yaksha_shield", count: 1, spreadRadius: 10 },
         ],
       },
       {
         id: "lanka_guard",
         kind: "kill_demons",
-        title: "Crush the Royal Rakshasa Guard",
-        description: "Eliminate the Armored Shield Sentinels, Fire Shamans, Brutes, and Sky Demons.",
-        targetCount: 10,
+        title: "Clear the Gate Sentinels",
+        description: "Defeat the lone Royal Guard blocking Dashanan Ravana's courtyard.",
+        targetCount: 2,
         spawns: [
-          { kind: "yaksha_shield", count: 2, spreadRadius: 18 },
-          { kind: "agni_mage", count: 2, spreadRadius: 20 },
-          { kind: "brute", count: 2, spreadRadius: 18 },
-          { kind: "stalker", count: 2, spreadRadius: 20 },
-          { kind: "flyer", count: 2, spreadRadius: 22 },
+          { kind: "yaksha_shield", count: 1, spreadRadius: 12 },
+          { kind: "agni_mage", count: 1, spreadRadius: 14 },
         ],
       },
       {
         id: "lanka_boss",
         kind: "defeat_boss",
         title: "Vanquish Dashanan Ravana",
-        description: "Master headshots, parries, jumps, and Astras to defeat the Ten-Headed King!",
+        description: "Face the 10-headed sovereign alone—headshots, parries, and Astras decide Dharma.",
         targetCount: 1,
         triggerMidStoryBefore: true,
         spawns: [
-          { kind: "ravana", count: 1, spreadRadius: 18 },
-          { kind: "agni_mage", count: 1, spreadRadius: 20 },
+          { kind: "ravana", count: 1, spreadRadius: 12 },
         ],
       },
     ],
