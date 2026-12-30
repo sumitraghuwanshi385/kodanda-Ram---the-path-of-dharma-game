@@ -16,6 +16,12 @@ import {
   updateGoldenDeer,
   updateJatayu,
 } from "../game/wildlife";
+import {
+  createRishiAshram,
+  disposeRishiAshram,
+  RishiAshram,
+  updateRishiAshram,
+} from "../game/rishiAshrams";
 import * as THREE from "three";
 import {
   ASTRA_CONFIG,
@@ -431,6 +437,7 @@ const GameScene: React.FC<GameSceneProps> = ({
 }) => {
   const { camera, gl, scene } = useThree();
   const shrinesRef = useRef<HealingShrine[]>([]);
+  const ashramRef = useRef<RishiAshram | null>(null);
 
   const deerRef = useRef<GoldenDeer[]>([]);
   const jatayuRef = useRef<JatayuBird | null>(null);
@@ -466,6 +473,12 @@ const GameScene: React.FC<GameSceneProps> = ({
     lakshmanCooldown: 0,
     lakshmanMaxCooldown: 14,
     activeAstra: "kodanda" as AstraType,
+    unlockedAstras: {
+      kodanda: true,
+      agneyastra: false,
+      vayuastra: false,
+      brahmastra: true,
+    } as Record<AstraType, boolean>,
     astraCooldowns: {
       kodanda: 0,
       agneyastra: 0,
@@ -551,7 +564,18 @@ const GameScene: React.FC<GameSceneProps> = ({
     });
   };
 
-  // Spawn enemies / totems for a given task around the terrain
+  const selectAstra = (astra: AstraType) => {
+    const s = simRef.current;
+    if (stage.id !== "lanka" && !s.unlockedAstras[astra]) {
+      const hint = ASTRA_CONFIG[astra].rishiHint ?? "Visit Rishi Ashram";
+      s.bannerText = `Locked · ${hint}`;
+      s.bannerTimer = 2.0;
+      return;
+    }
+    s.activeAstra = astra;
+    ramaStateRef.current.activeAstra = astra;
+  };
+
   const spawnForTask = (task: StageTask) => {
     const spawned: ActiveEnemy[] = [...enemiesRef.current.filter((e) => e.hp > 0)];
     const px = ramaStateRef.current.position.x;
@@ -640,7 +664,6 @@ const GameScene: React.FC<GameSceneProps> = ({
     }
   };
 
-  // Complete current task and move to next task / mid-story / stage clear
   const completeCurrentTask = () => {
     const s = simRef.current;
     if (s.ended) return;
@@ -685,7 +708,6 @@ const GameScene: React.FC<GameSceneProps> = ({
     }
   };
 
-  // Reset stage state + spawn Sacred Lotus / Healing Shrines & Wildlife when stage or runKey changes
   useEffect(() => {
     if (shrinesRef.current.length > 0) {
       disposeHealingShrines(scene, shrinesRef.current);
@@ -696,6 +718,10 @@ const GameScene: React.FC<GameSceneProps> = ({
       deerRef.current = [];
       jatayuRef.current = null;
     }
+    if (ashramRef.current) {
+      disposeRishiAshram(scene, ashramRef.current);
+      ashramRef.current = null;
+    }
 
     const s = simRef.current;
     s.hp = 150;
@@ -704,6 +730,15 @@ const GameScene: React.FC<GameSceneProps> = ({
     s.brahmaCharge = 35;
     s.lakshmanCooldown = 0;
     s.activeAstra = "kodanda";
+    // Keep unlocked astras across chapters; Lanka stays untouched with all unlocked
+    if (stage.id === "lanka") {
+      s.unlockedAstras = {
+        kodanda: true,
+        agneyastra: true,
+        vayuastra: true,
+        brahmastra: true,
+      };
+    }
     s.astraCooldowns = { kodanda: 0, agneyastra: 0, vayuastra: 0, brahmastra: 0 };
     s.camYaw = -0.65;
     s.camPitch = 0.14;
@@ -774,6 +809,7 @@ const GameScene: React.FC<GameSceneProps> = ({
 
     deerRef.current = createGoldenDeer(scene, stage, 3);
     jatayuRef.current = createJatayu(scene, stage);
+    ashramRef.current = createRishiAshram(scene, stage);
 
     enemiesRef.current = [];
     vfxRef.current.projectiles.forEach((p) => (p.active = false));
@@ -796,6 +832,10 @@ const GameScene: React.FC<GameSceneProps> = ({
         disposeWildlife(scene, deerRef.current, jatayuRef.current);
         deerRef.current = [];
         jatayuRef.current = null;
+      }
+      if (ashramRef.current) {
+        disposeRishiAshram(scene, ashramRef.current);
+        ashramRef.current = null;
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -849,7 +889,9 @@ const GameScene: React.FC<GameSceneProps> = ({
     const meta = ASTRA_CONFIG[astra];
 
     let firedAstra: AstraType = astra;
-    if (astra === "brahmastra") {
+    if (stage.id !== "lanka" && !s.unlockedAstras[astra]) {
+      firedAstra = "kodanda";
+    } else if (astra === "brahmastra") {
       if (s.brahmaCharge < 100) {
         firedAstra = "kodanda";
       } else {
@@ -901,7 +943,7 @@ const GameScene: React.FC<GameSceneProps> = ({
       color: finalMeta.color,
     });
 
-    vfxRef.current.spawnBurst(origin, finalMeta.color, 6, 4.5, 0.14, 1, 0.25);
+    vfxRef.current.spawnBurst(origin, finalMeta.glow, 10, 5.2, 0.16, 1, 0.32);
     soundEngine.playBowRelease(charge, firedAstra);
 
     s.shotsFired++;
@@ -1083,7 +1125,6 @@ const GameScene: React.FC<GameSceneProps> = ({
     }
   };
 
-  // Input Listeners
   useEffect(() => {
     const dom = gl.domElement;
 
@@ -1106,17 +1147,13 @@ const GameScene: React.FC<GameSceneProps> = ({
       }
 
       if (e.code === "Digit1") {
-        simRef.current.activeAstra = "kodanda";
-        ramaStateRef.current.activeAstra = "kodanda";
+        selectAstra("kodanda");
       } else if (e.code === "Digit2") {
-        simRef.current.activeAstra = "agneyastra";
-        ramaStateRef.current.activeAstra = "agneyastra";
+        selectAstra("agneyastra");
       } else if (e.code === "Digit3") {
-        simRef.current.activeAstra = "vayuastra";
-        ramaStateRef.current.activeAstra = "vayuastra";
+        selectAstra("vayuastra");
       } else if (e.code === "Digit4") {
-        simRef.current.activeAstra = "brahmastra";
-        ramaStateRef.current.activeAstra = "brahmastra";
+        selectAstra("brahmastra");
       } else if (e.code === "Space") {
         const s = simRef.current;
         if (!s.ended && !e.repeat && s.jumpsUsed < 2) {
@@ -1277,8 +1314,7 @@ const GameScene: React.FC<GameSceneProps> = ({
       const idx = order.indexOf(simRef.current.activeAstra);
       const next =
         order[(idx + (e.deltaY > 0 ? 1 : -1) + order.length) % order.length];
-      simRef.current.activeAstra = next;
-      ramaStateRef.current.activeAstra = next;
+      selectAstra(next);
     };
 
     const onContextMenu = (e: MouseEvent) => e.preventDefault();
@@ -1306,7 +1342,7 @@ const GameScene: React.FC<GameSceneProps> = ({
       document.removeEventListener("pointerlockchange", onPointerLockChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl.domElement, phase]);
+  }, [gl.domElement, phase, stage.id]);
 
   useEffect(() => {
     if (phase !== "playing" && document.pointerLockElement) {
@@ -1314,7 +1350,6 @@ const GameScene: React.FC<GameSceneProps> = ({
     }
   }, [phase]);
 
-  // MAIN 60FPS SIMULATION LOOP (plus cinematic menu showcase camera)
   useFrame((state, rawDelta) => {
     if (phase === "menu") {
       const t = state.clock.elapsedTime;
@@ -1378,6 +1413,37 @@ const GameScene: React.FC<GameSceneProps> = ({
           vfxRef.current.spawnShockwave(strike.position, "#fde047", 3.6, 0.42);
         }
       }
+    }
+
+    if (ashramRef.current && stage.id !== "lanka") {
+      updateRishiAshram(
+        ashramRef.current,
+        s.stageElapsed,
+        ramaStateRef.current.position,
+        (blessedAshram) => {
+          s.unlockedAstras[blessedAshram.astra] = true;
+          s.activeAstra = blessedAshram.astra;
+          ramaStateRef.current.activeAstra = blessedAshram.astra;
+          s.bannerText = `${blessedAshram.rishiName} blessed ${ASTRA_CONFIG[blessedAshram.astra].name}!`;
+          s.bannerTimer = 3.2;
+          soundEngine.playShankh();
+          vfxRef.current.spawnShockwave(
+            blessedAshram.position.clone().setY(blessedAshram.position.y + 0.5),
+            ASTRA_CONFIG[blessedAshram.astra].color,
+            6.5,
+            0.65
+          );
+          emitPopup(
+            blessedAshram.position.clone().setY(blessedAshram.position.y + 2.8),
+            0,
+            true,
+            {
+              isHeal: true,
+              label: `${ASTRA_CONFIG[blessedAshram.astra].name.toUpperCase()} UNLOCKED`,
+            }
+          );
+        }
+      );
     }
 
     if (mobileInput.lookDeltaX !== 0 || mobileInput.lookDeltaY !== 0) {
@@ -1478,7 +1544,6 @@ const GameScene: React.FC<GameSceneProps> = ({
     if (keysRef.current["KeyZ"]) s.camYaw += 2.2 * dt;
     if (keysRef.current["KeyX"]) s.camYaw -= 2.2 * dt;
 
-    // 1. Player Freestyle Movement + Jumping + Terrain/Platform Collision
     const rama = ramaStateRef.current;
     const forward = tmpV1.set(-Math.sin(s.camYaw), 0, -Math.cos(s.camYaw));
     const right = tmpV2.set(Math.cos(s.camYaw), 0, -Math.sin(s.camYaw));
@@ -1562,7 +1627,6 @@ const GameScene: React.FC<GameSceneProps> = ({
       s.grounded = false;
     }
 
-    // Sacred Lotus Shrine PRANA Refill
     if (shrinesRef.current.length > 0 && s.hp < s.maxHp) {
       s.hp = updateHealingShrines(
         shrinesRef.current,
@@ -1594,7 +1658,6 @@ const GameScene: React.FC<GameSceneProps> = ({
       );
     }
 
-    // River / Molten Moat Interaction
     const inWaterNow = surface.inWater && s.grounded;
     if (inWaterNow && !s.wasInWater) {
       soundEngine.playSplash();
@@ -1636,7 +1699,6 @@ const GameScene: React.FC<GameSceneProps> = ({
       }
     }
 
-    // 2. Bow Draw Charge
     if (s.isDrawing) {
       if (!s.drawSoundPlayed) {
         soundEngine.playBowDraw();
@@ -1651,7 +1713,6 @@ const GameScene: React.FC<GameSceneProps> = ({
     rama.moveForward = inF;
     rama.moveStrafe = inR;
 
-    // 3. Over-the-Shoulder Camera Update
     const aimingCamera = s.isDrawing || s.isFocusZoom;
     const camDist = aimingCamera ? 3.55 : 5.6;
     const shoulderOffset = aimingCamera ? 0.92 : 0.65;
@@ -1698,7 +1759,6 @@ const GameScene: React.FC<GameSceneProps> = ({
       }
     }
 
-    // 4. Lakshman Volley Delayed Strikes
     if (s.lakshmanStrikes.length > 0) {
       for (let i = s.lakshmanStrikes.length - 1; i >= 0; i--) {
         const st = s.lakshmanStrikes[i];
@@ -1719,7 +1779,6 @@ const GameScene: React.FC<GameSceneProps> = ({
       }
     }
 
-    // 5. Update Projectiles & Swept Collisions
     const projs = vfxRef.current.projectiles;
     for (let i = 0; i < projs.length; i++) {
       const p = projs[i];
@@ -1734,15 +1793,16 @@ const GameScene: React.FC<GameSceneProps> = ({
       p.prevPosition.copy(p.position);
       p.position.addScaledVector(p.velocity, dt);
 
-      if (p.fromPlayer && p.astra !== "kodanda" && Math.random() < 0.65) {
+      if (p.fromPlayer && p.astra !== "kodanda" && Math.random() < 0.78) {
+        const cfg = ASTRA_CONFIG[p.astra as AstraType];
         vfxRef.current.spawnBurst(
           p.position,
-          ASTRA_CONFIG[p.astra as AstraType].glow,
-          1,
-          1.2,
-          0.14,
+          p.life % 0.08 < 0.04 ? cfg.glow : cfg.color,
+          2,
+          2.0,
+          0.2,
           0,
-          0.22
+          0.28
         );
       }
 
@@ -1811,11 +1871,11 @@ const GameScene: React.FC<GameSceneProps> = ({
             );
 
             if (p.astra === "agneyastra") {
-              e.burnTimer = 3.2;
+              e.burnTimer = 3.8;
             } else if (p.astra === "vayuastra" && e.kind !== "totem") {
-              e.stunTimer = 1.4;
+              e.stunTimer = 1.6;
               const push = p.velocity.clone().setY(0).normalize();
-              e.position.addScaledVector(push, 3.4);
+              e.position.addScaledVector(push, 4.2);
             }
 
             if (p.aoeRadius > 0) {
@@ -1859,7 +1919,6 @@ const GameScene: React.FC<GameSceneProps> = ({
       }
     }
 
-    // 6. Enemy AI, Burn DoT, Telegraphs & Attacks
     let anyDied = false;
     for (const e of enemiesRef.current) {
       if (e.hp <= 0) {
@@ -1873,7 +1932,7 @@ const GameScene: React.FC<GameSceneProps> = ({
         const prevTick = Math.floor(e.burnTimer * 2);
         e.burnTimer = Math.max(0, e.burnTimer - dt);
         if (Math.floor(e.burnTimer * 2) !== prevTick) {
-          applyDamageToEnemy(e, 9, false, "burn");
+          applyDamageToEnemy(e, 11, false, "burn");
         }
       }
 
@@ -2166,7 +2225,6 @@ const GameScene: React.FC<GameSceneProps> = ({
       setEnemyIds(alive.map((e) => e.id));
     }
 
-    // 7. Task Completion & Progression
     const currentTask = stage.tasks[s.taskIndex];
     if (currentTask && !s.ended) {
       if (currentTask.kind === "reach_zone" && currentTask.zonePos) {
@@ -2211,7 +2269,6 @@ const GameScene: React.FC<GameSceneProps> = ({
       }
     }
 
-    // 8. Throttled HUD Sync (~18Hz)
     s.hudSyncAccum += dt;
     if (s.hudSyncAccum >= 0.055) {
       s.hudSyncAccum = 0;
@@ -2223,9 +2280,12 @@ const GameScene: React.FC<GameSceneProps> = ({
     p: ReturnType<typeof createVfxController>["projectiles"][number],
     directHitId?: number
   ) {
-    const col = "#" + p.color.getHexString();
-    vfxRef.current.spawnShockwave(p.position, col, p.aoeRadius, 0.48);
-    vfxRef.current.spawnBurst(p.position, col, 24, 9, 0.22, 5, 0.55);
+    const astraKey = p.astra as AstraType;
+    const cfg = ASTRA_CONFIG[astraKey];
+    const col = cfg ? cfg.color : "#" + p.color.getHexString();
+    const glow = cfg ? cfg.glow : col;
+    vfxRef.current.spawnShockwave(p.position, col, p.aoeRadius, 0.52);
+    vfxRef.current.spawnBurst(p.position, glow, 28, 9.5, 0.24, 5, 0.62);
     soundEngine.playExplosion(p.astra === "brahmastra" ? 1.2 : 0.75);
     simRef.current.shake = Math.max(
       simRef.current.shake,
@@ -2251,8 +2311,8 @@ const GameScene: React.FC<GameSceneProps> = ({
           false,
           (p.astra as AstraType) || "kodanda"
         );
-        if (p.astra === "agneyastra") e.burnTimer = 3.0;
-        if (p.astra === "vayuastra" && e.kind !== "totem") e.stunTimer = 1.2;
+        if (p.astra === "agneyastra") e.burnTimer = 3.4;
+        if (p.astra === "vayuastra" && e.kind !== "totem") e.stunTimer = 1.4;
       }
     }
   }
