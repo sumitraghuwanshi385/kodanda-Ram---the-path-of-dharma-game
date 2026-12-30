@@ -1362,7 +1362,22 @@ const GameScene: React.FC<GameSceneProps> = ({
       updateGoldenDeer(deerRef.current, dt, s.stageElapsed, stage);
     }
     if (jatayuRef.current) {
-      updateJatayu(jatayuRef.current, dt, s.stageElapsed);
+      const strike = updateJatayu(
+        jatayuRef.current,
+        dt,
+        s.stageElapsed,
+        stage,
+        enemiesRef.current
+      );
+      if (strike) {
+        const targetEnemy = enemiesRef.current.find(
+          (e) => e.id === strike.enemyId
+        );
+        if (targetEnemy && targetEnemy.hp > 0) {
+          applyDamageToEnemy(targetEnemy, strike.damage, false, "kodanda");
+          vfxRef.current.spawnShockwave(strike.position, "#fde047", 3.6, 0.42);
+        }
+      }
     }
 
     if (mobileInput.lookDeltaX !== 0 || mobileInput.lookDeltaY !== 0) {
