@@ -574,6 +574,22 @@ const GameScene: React.FC<GameSceneProps> = ({
     }
     s.activeAstra = astra;
     ramaStateRef.current.activeAstra = astra;
+    const p = ramaStateRef.current.position;
+    vfxRef.current.spawnShockwave(
+      new THREE.Vector3(p.x, p.y + 0.25, p.z),
+      ASTRA_CONFIG[astra].color,
+      2.8,
+      0.35
+    );
+    vfxRef.current.spawnBurst(
+      new THREE.Vector3(p.x, p.y + 1.2, p.z),
+      ASTRA_CONFIG[astra].glow,
+      10,
+      4.5,
+      0.16,
+      1,
+      0.3
+    );
   };
 
   const spawnForTask = (task: StageTask) => {
@@ -730,7 +746,6 @@ const GameScene: React.FC<GameSceneProps> = ({
     s.brahmaCharge = 35;
     s.lakshmanCooldown = 0;
     s.activeAstra = "kodanda";
-    // Keep unlocked astras across chapters; Lanka stays untouched with all unlocked
     if (stage.id === "lanka") {
       s.unlockedAstras = {
         kodanda: true,
@@ -920,7 +935,13 @@ const GameScene: React.FC<GameSceneProps> = ({
     );
 
     const dir = target.clone().sub(origin).normalize();
-    const powerMult = 0.72 + charge * 0.78;
+    const astraDamageMult: Record<AstraType, number> = {
+      kodanda: 1.0,
+      agneyastra: 1.35,
+      vayuastra: 1.12,
+      brahmastra: 1.85,
+    };
+    const powerMult = (0.72 + charge * 0.78) * astraDamageMult[firedAstra];
     const speed = finalMeta.speed * (0.88 + charge * 0.24);
 
     vfxRef.current.spawnProjectile({
@@ -1052,7 +1073,15 @@ const GameScene: React.FC<GameSceneProps> = ({
       blocked = true;
     }
 
-    const dmg = Math.max(1, Math.round(finalDmg));
+    const sourceMult =
+      source === "brahmastra"
+        ? 1.35
+        : source === "agneyastra"
+        ? 1.22
+        : source === "vayuastra"
+        ? 1.08
+        : 1.0;
+    const dmg = Math.max(1, Math.round(finalDmg * sourceMult));
     enemy.hp = Math.max(0, enemy.hp - dmg);
     enemy.hitFlash = 1;
 
@@ -1421,28 +1450,41 @@ const GameScene: React.FC<GameSceneProps> = ({
         s.stageElapsed,
         ramaStateRef.current.position,
         (blessedAshram) => {
+          const meta = ASTRA_CONFIG[blessedAshram.astra];
           s.unlockedAstras[blessedAshram.astra] = true;
           s.activeAstra = blessedAshram.astra;
           ramaStateRef.current.activeAstra = blessedAshram.astra;
-          s.bannerText = `${blessedAshram.rishiName} blessed ${ASTRA_CONFIG[blessedAshram.astra].name}!`;
+          s.bannerText = `${blessedAshram.rishiName} blessed ${meta.name}!`;
           s.bannerTimer = 3.2;
           soundEngine.playShankh();
+
+          const rPos = ramaStateRef.current.position;
           vfxRef.current.spawnShockwave(
-            blessedAshram.position.clone().setY(blessedAshram.position.y + 0.5),
-            ASTRA_CONFIG[blessedAshram.astra].color,
-            6.5,
+            new THREE.Vector3(rPos.x, rPos.y + 0.35, rPos.z),
+            meta.color,
+            7.5,
+            0.75
+          );
+          vfxRef.current.spawnBurst(
+            new THREE.Vector3(rPos.x, rPos.y + 1.4, rPos.z),
+            meta.glow,
+            34,
+            9.5,
+            0.25,
+            4,
             0.65
           );
           emitPopup(
-            blessedAshram.position.clone().setY(blessedAshram.position.y + 2.8),
+            blessedAshram.position.clone().setY(blessedAshram.position.y + 2.6),
             0,
             true,
             {
               isHeal: true,
-              label: `${ASTRA_CONFIG[blessedAshram.astra].name.toUpperCase()} UNLOCKED`,
+              label: `${meta.name.toUpperCase()} UNLOCKED`,
             }
           );
-        }
+        },
+        dt
       );
     }
 
