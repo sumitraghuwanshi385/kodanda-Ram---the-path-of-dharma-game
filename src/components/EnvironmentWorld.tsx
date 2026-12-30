@@ -105,8 +105,7 @@ function createFoliageClusterTexture(): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  return tex;
+  return new THREE.CanvasTexture(canvas);
 }
 
 export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
@@ -115,10 +114,11 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
 }) => {
   const trunksRef = useRef<THREE.InstancedMesh>(null);
   const canopiesRef = useRef<THREE.InstancedMesh>(null);
-  const blossomTreesRef = useRef<THREE.InstancedMesh>(null);
+  const blossomTrunksRef = useRef<THREE.InstancedMesh>(null);
+  const blossomBranchesRef = useRef<THREE.InstancedMesh>(null);
+  const blossomCanopiesRef = useRef<THREE.InstancedMesh>(null);
+  const blossomFlowersRef = useRef<THREE.InstancedMesh>(null);
   const bushesRef = useRef<THREE.InstancedMesh>(null);
-  const grassRef = useRef<THREE.InstancedMesh>(null);
-  const wildflowersRef = useRef<THREE.InstancedMesh>(null);
   const stonesRef = useRef<THREE.InstancedMesh>(null);
   const fencePostsRef = useRef<THREE.InstancedMesh>(null);
   const fenceRailsRef = useRef<THREE.InstancedMesh>(null);
@@ -160,7 +160,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
   const floorTex = useMemo(() => getArenaFloorTexture(), []);
   const mandalaTex = useMemo(() => getMandalaTexture(), []);
 
-  // Winding trail spline for fence rails & shore dock
   const trailPoints = useMemo(() => {
     const startX = stage.playerStart[0];
     const startZ = stage.playerStart[1];
@@ -241,9 +240,10 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
     const trees: Array<{ x: number; y: number; z: number; h: number; r: number }> = [];
     const canopies: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number }> = [];
     const blossomTrees: Array<{ x: number; y: number; z: number; h: number; r: number }> = [];
+    const blossomBranches: Array<{ x: number; y: number; z: number; h: number; rotZ: number; rotY: number }> = [];
+    const blossomCanopies: Array<{ x: number; y: number; z: number; s: number }> = [];
+    const blossomFlowers: Array<{ x: number; y: number; z: number; s: number }> = [];
     const bushes: Array<{ x: number; y: number; z: number; s: number }> = [];
-    const grass: Array<{ x: number; y: number; z: number; h: number; rot: number; dry: boolean }> = [];
-    const wildflowers: Array<{ x: number; y: number; z: number; s: number }> = [];
     const stones: Array<{
       x: number;
       y: number;
@@ -270,7 +270,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
       rot: number;
     }> = [];
 
-    // Distant jagged peak + rim skyline
     const mCount = 36;
     for (let i = 0; i < mCount; i++) {
       const a = (i / mCount) * Math.PI * 2;
@@ -291,7 +290,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
       });
     }
 
-    // Forest trees + multi-cluster airy canopies
     const totalTrees = stage.id === "lanka" ? 36 : 92;
     for (let i = 0; i < totalTrees; i++) {
       const a = (i / totalTrees) * Math.PI * 2 + (i % 5) * 0.17;
@@ -310,7 +308,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
       const r = 0.38 + ((i * 3) % 4) * 0.1;
       trees.push({ x, y, z, h, r });
 
-      // 3 offset foliage clusters per tree for natural silhouette
       const offsets = [
         [0, h + 1.1, 0, r * 6.4, 3.6, r * 6.4],
         [r * 2.4, h - 0.3, r * 1.4, r * 4.5, 2.7, r * 4.5],
@@ -321,25 +318,57 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
       });
     }
 
-    // Distant pink/blossom-tinted forest band (matches reference image horizon accent)
+    // Green flowering trees with branches & pink blossoms (replaces pink cones)
     if (stage.id !== "lanka") {
-      for (let i = 0; i < 42; i++) {
-        const a = -0.9 + (i / 42) * 1.85;
-        const dist = stage.arenaRadius + 10 + (i % 3) * 5;
+      for (let i = 0; i < 28; i++) {
+        const a = -0.95 + (i / 28) * 1.9;
+        const dist = stage.arenaRadius - 4 + (i % 3) * 6;
         const x = Math.cos(a) * dist;
-        const z = Math.sin(a) * dist - 18;
+        const z = Math.sin(a) * dist - 14;
+        if (getRiverSignedDist(x, z, stage) < 4.5) continue;
         const y = getTerrainHeight(x, z, stage);
-        blossomTrees.push({
-          x,
-          y,
-          z,
-          h: 6.5 + (i % 4) * 1.8,
-          r: 1.6 + (i % 3) * 0.45,
-        });
+        const h = 6.2 + (i % 4) * 1.4;
+        const r = 0.28 + (i % 2) * 0.08;
+        blossomTrees.push({ x, y, z, h, r });
+
+        // Left & right branches
+        for (const side of [-1, 1]) {
+          blossomBranches.push({
+            x: x + side * 0.9,
+            y: y + h * 0.72,
+            z,
+            h: 2.3,
+            rotZ: -side * 0.75,
+            rotY: i * 0.6,
+          });
+          blossomCanopies.push({
+            x: x + side * 1.85,
+            y: y + h * 0.95,
+            z: z + side * 0.35,
+            s: 1.55,
+          });
+          blossomFlowers.push({
+            x: x + side * 2.0,
+            y: y + h * 1.15,
+            z: z + side * 0.35,
+            s: 0.58,
+          });
+        }
+
+        // Main crown + pink flower clusters
+        blossomCanopies.push({ x, y: y + h + 0.6, z, s: 2.05 });
+        for (let f = 0; f < 3; f++) {
+          const fa = (f / 3) * Math.PI * 2 + i;
+          blossomFlowers.push({
+            x: x + Math.cos(fa) * 1.1,
+            y: y + h + 1.15 + (f % 2) * 0.35,
+            z: z + Math.sin(fa) * 1.1,
+            s: 0.45 + (f % 2) * 0.14,
+          });
+        }
       }
     }
 
-    // Fence posts & rails along the trail
     const curve = new THREE.CatmullRomCurve3(trailPoints);
     const fSteps = 14;
     for (let i = 0; i < fSteps; i++) {
@@ -375,34 +404,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
       bushes.push({ x, y, z, s: 0.65 + ((i * 7) % 5) * 0.24 });
     }
 
-    const grassCount = stage.id === "lanka" ? 190 : 560;
-    for (let i = 0; i < grassCount; i++) {
-      const a = i * 2.39996;
-      const r = 3 + Math.sqrt((i + 1) / grassCount) * (stage.arenaRadius - 6);
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      if (getRiverSignedDist(x, z, stage) < 1.6) continue;
-      const y = getTerrainHeight(x, z, stage);
-      grass.push({
-        x,
-        y,
-        z,
-        h: 0.68 + ((i * 11) % 7) * 0.15,
-        rot: (i * 1.37) % (Math.PI * 2),
-        dry: i % 3 === 0,
-      });
-    }
-
-    for (let i = 0; i < 140; i++) {
-      const a = i * 3.17;
-      const r = 7 + ((i * 19) % Math.max(12, stage.arenaRadius - 12));
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      if (getRiverSignedDist(x, z, stage) < 2.5) continue;
-      const y = getTerrainHeight(x, z, stage);
-      wildflowers.push({ x, y, z, s: 0.16 + (i % 3) * 0.06 });
-    }
-
     const stoneCount = stage.id === "lanka" ? 120 : 95;
     for (let i = 0; i < stoneCount; i++) {
       const a = i * 1.91;
@@ -427,9 +428,10 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
       trees,
       canopies,
       blossomTrees,
+      blossomBranches,
+      blossomCanopies,
+      blossomFlowers,
       bushes,
-      grass,
-      wildflowers,
       stones,
       fenceSegments,
       mountains,
@@ -461,15 +463,48 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
       canopiesRef.current.instanceMatrix.needsUpdate = true;
     }
 
-    if (blossomTreesRef.current) {
+    if (blossomTrunksRef.current) {
       propsLayout.blossomTrees.forEach((b, i) => {
-        dummy.position.set(b.x, b.y + b.h * 0.55, b.z);
+        dummy.position.set(b.x, b.y + b.h * 0.5, b.z);
         dummy.rotation.set(0, i * 0.5, 0);
         dummy.scale.set(b.r, b.h, b.r);
         dummy.updateMatrix();
-        blossomTreesRef.current!.setMatrixAt(i, dummy.matrix);
+        blossomTrunksRef.current!.setMatrixAt(i, dummy.matrix);
       });
-      blossomTreesRef.current.instanceMatrix.needsUpdate = true;
+      blossomTrunksRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (blossomBranchesRef.current) {
+      propsLayout.blossomBranches.forEach((br, i) => {
+        dummy.position.set(br.x, br.y, br.z);
+        dummy.rotation.set(0, br.rotY, br.rotZ);
+        dummy.scale.set(0.14, br.h, 0.14);
+        dummy.updateMatrix();
+        blossomBranchesRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      blossomBranchesRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (blossomCanopiesRef.current) {
+      propsLayout.blossomCanopies.forEach((bc, i) => {
+        dummy.position.set(bc.x, bc.y, bc.z);
+        dummy.rotation.set(0.2 * (i % 3), i, 0);
+        dummy.scale.set(bc.s, bc.s * 0.72, bc.s);
+        dummy.updateMatrix();
+        blossomCanopiesRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      blossomCanopiesRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (blossomFlowersRef.current) {
+      propsLayout.blossomFlowers.forEach((bf, i) => {
+        dummy.position.set(bf.x, bf.y, bf.z);
+        dummy.rotation.set(i * 0.4, i * 0.7, 0);
+        dummy.scale.setScalar(bf.s);
+        dummy.updateMatrix();
+        blossomFlowersRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      blossomFlowersRef.current.instanceMatrix.needsUpdate = true;
     }
 
     if (bushesRef.current) {
@@ -481,17 +516,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         bushesRef.current!.setMatrixAt(i, dummy.matrix);
       });
       bushesRef.current.instanceMatrix.needsUpdate = true;
-    }
-
-    if (wildflowersRef.current) {
-      propsLayout.wildflowers.forEach((w, i) => {
-        dummy.position.set(w.x, w.y + w.s * 0.6, w.z);
-        dummy.rotation.set(0, i, 0);
-        dummy.scale.setScalar(w.s);
-        dummy.updateMatrix();
-        wildflowersRef.current!.setMatrixAt(i, dummy.matrix);
-      });
-      wildflowersRef.current.instanceMatrix.needsUpdate = true;
     }
 
     if (stonesRef.current) {
@@ -535,8 +559,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
     }
   }, [propsLayout, stage.id]);
 
-  const grassDummy = useMemo(() => new THREE.Object3D(), []);
-
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     godRayMat.uniforms.uTime.value = t;
@@ -544,20 +566,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
     beaconMat.uniforms.uTime.value = t;
     if (beaconRingRef.current) {
       beaconRingRef.current.rotation.z = t * 1.2;
-    }
-
-    if (grassRef.current) {
-      const list = propsLayout.grass;
-      for (let i = 0; i < list.length; i++) {
-        const g = list[i];
-        const sway = Math.sin(t * 2.1 + g.x * 0.28 + g.z * 0.22) * 0.14;
-        grassDummy.position.set(g.x, g.y + g.h * 0.45, g.z);
-        grassDummy.rotation.set(sway, g.rot, sway * 0.65);
-        grassDummy.scale.set(0.32, g.h, 0.32);
-        grassDummy.updateMatrix();
-        grassRef.current.setMatrixAt(i, grassDummy.matrix);
-      }
-      grassRef.current.instanceMatrix.needsUpdate = true;
     }
   });
 
@@ -604,7 +612,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
       />
       <directionalLight position={[-28, 18, 24]} color="#fde68a" intensity={0.42} />
 
-      {/* Sky Dome + Distant Pale Celestial Orb */}
       <mesh material={skyMat}>
         <sphereGeometry args={[185, 24, 16]} />
       </mesh>
@@ -615,12 +622,10 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         </mesh>
       )}
 
-      {/* Sculpted Freestyle Terrain */}
       <mesh geometry={terrainGeo} receiveShadow>
         <meshStandardMaterial vertexColors map={floorTex} roughness={0.86} metalness={0.05} />
       </mesh>
 
-      {/* Stylized Flowing River / Rapids / Molten Moat */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, WATER_SURFACE_Y, 0]}
@@ -629,7 +634,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         <planeGeometry args={[stage.arenaRadius * 2 + 50, stage.arenaRadius * 2 + 50, 48, 48]} />
       </mesh>
 
-      {/* Towering 3D Mountain Peaks Ring */}
       <instancedMesh ref={mountainsRef} args={[undefined, undefined, propsLayout.mountains.length]}>
         <coneGeometry args={[1, 1, 7]} />
         <meshStandardMaterial
@@ -646,7 +650,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         />
       </instancedMesh>
 
-      {/* Trail Wooden Fences */}
       {stage.id !== "lanka" && propsLayout.fenceSegments.length > 0 && (
         <>
           <instancedMesh ref={fencePostsRef} args={[undefined, undefined, propsLayout.fenceSegments.length]} castShadow>
@@ -660,7 +663,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         </>
       )}
 
-      {/* Jumpable Platforms, Bridges, Stepping Stones & Boulders */}
       {stage.platforms.map((p, idx) => {
         const baseGround = getTerrainHeight(p.x, p.z, stage);
         if (p.kind === "bridge") {
@@ -719,7 +721,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         );
       })}
 
-      {/* Scattered Natural Stones */}
       {propsLayout.stones.length > 0 && (
         <instancedMesh ref={stonesRef} args={[undefined, undefined, propsLayout.stones.length]} receiveShadow castShadow>
           <dodecahedronGeometry args={[0.8, 0]} />
@@ -727,7 +728,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         </instancedMesh>
       )}
 
-      {/* Textured Trees + Layered Foliage Clusters */}
       {propsLayout.trees.length > 0 && (
         <>
           <instancedMesh ref={trunksRef} args={[undefined, undefined, propsLayout.trees.length]} castShadow>
@@ -752,15 +752,28 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         </>
       )}
 
-      {/* Distant Blossom / Pink Forest Band */}
+      {/* Green Trees with Branches & Pink Flower Clusters */}
       {propsLayout.blossomTrees.length > 0 && (
-        <instancedMesh ref={blossomTreesRef} args={[undefined, undefined, propsLayout.blossomTrees.length]}>
-          <coneGeometry args={[1, 1, 6]} />
-          <meshStandardMaterial color="#d4739a" roughness={0.88} flatShading />
-        </instancedMesh>
+        <>
+          <instancedMesh ref={blossomTrunksRef} args={[undefined, undefined, propsLayout.blossomTrees.length]} castShadow>
+            <cylinderGeometry args={[0.45, 0.72, 1, 7]} />
+            <meshStandardMaterial map={barkTex} color="#5c3e26" roughness={0.9} />
+          </instancedMesh>
+          <instancedMesh ref={blossomBranchesRef} args={[undefined, undefined, propsLayout.blossomBranches.length]} castShadow>
+            <cylinderGeometry args={[0.35, 0.65, 1, 6]} />
+            <meshStandardMaterial map={barkTex} color="#5c3e26" roughness={0.9} />
+          </instancedMesh>
+          <instancedMesh ref={blossomCanopiesRef} args={[undefined, undefined, propsLayout.blossomCanopies.length]} castShadow>
+            <dodecahedronGeometry args={[1, 1]} />
+            <meshStandardMaterial color="#4e8c42" roughness={0.82} flatShading />
+          </instancedMesh>
+          <instancedMesh ref={blossomFlowersRef} args={[undefined, undefined, propsLayout.blossomFlowers.length]}>
+            <dodecahedronGeometry args={[1, 0]} />
+            <meshStandardMaterial color="#f48fb1" roughness={0.65} flatShading />
+          </instancedMesh>
+        </>
       )}
 
-      {/* Jungle Ferns & Bushes */}
       {propsLayout.bushes.length > 0 && (
         <instancedMesh ref={bushesRef} args={[undefined, undefined, propsLayout.bushes.length]}>
           <dodecahedronGeometry args={[0.75, 0]} />
@@ -778,32 +791,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         </instancedMesh>
       )}
 
-      {/* Blue/Cyan Wildflower Accents */}
-      {stage.id !== "lanka" && propsLayout.wildflowers.length > 0 && (
-        <instancedMesh ref={wildflowersRef} args={[undefined, undefined, propsLayout.wildflowers.length]}>
-          <octahedronGeometry args={[1, 0]} />
-          <meshBasicMaterial color="#7dd3fc" />
-        </instancedMesh>
-      )}
-
-      {/* Swaying Instanced Grass Tufts */}
-      {propsLayout.grass.length > 0 && (
-        <instancedMesh ref={grassRef} args={[undefined, undefined, propsLayout.grass.length]}>
-          <coneGeometry args={[0.26, 1, 4]} />
-          <meshStandardMaterial
-            color={
-              stage.id === "dandaka"
-                ? "#8b9b49"
-                : stage.id === "kishkindha"
-                ? "#6d8f73"
-                : "#8c4a27"
-            }
-            roughness={0.8}
-          />
-        </instancedMesh>
-      )}
-
-      {/* Active Dharma Quest Beacon */}
       {beaconPos && (
         <group position={[beaconPos[0], beaconY, beaconPos[1]]}>
           <mesh position={[0, 14, 0]} material={beaconMat}>
@@ -824,7 +811,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         </group>
       )}
 
-      {/* Volumetric Sunbeams / God-Rays */}
       {stage.id === "dandaka" &&
         godRays.map((ray, i) => (
           <mesh key={i} position={ray.pos} rotation={ray.rot} material={godRayMat}>
@@ -832,7 +818,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
           </mesh>
         ))}
 
-      {/* Ground-Level Jugnuu (Fireflies) */}
       <Sparkles
         count={stage.id === "lanka" ? 130 : 165}
         scale={[stage.arenaRadius * 1.45, 3.6, stage.arenaRadius * 1.45]}
@@ -843,7 +828,6 @@ export const EnvironmentWorld: React.FC<EnvironmentWorldProps> = ({
         opacity={0.92}
       />
 
-      {/* High Canopy Motes / Embers */}
       <Sparkles
         count={stage.id === "lanka" ? 110 : 80}
         scale={[stage.arenaRadius * 1.7, 13, stage.arenaRadius * 1.7]}
