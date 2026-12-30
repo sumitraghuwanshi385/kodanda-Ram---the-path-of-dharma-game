@@ -7,6 +7,15 @@ import {
   HealingShrine,
   updateHealingShrines,
 } from "../game/healingShrines";
+import {
+  createGoldenDeer,
+  createJatayu,
+  disposeWildlife,
+  GoldenDeer,
+  JatayuBird,
+  updateGoldenDeer,
+  updateJatayu,
+} from "../game/wildlife";
 import * as THREE from "three";
 import {
   ASTRA_CONFIG,
@@ -423,6 +432,9 @@ const GameScene: React.FC<GameSceneProps> = ({
   const { camera, gl, scene } = useThree();
   const shrinesRef = useRef<HealingShrine[]>([]);
 
+  const deerRef = useRef<GoldenDeer[]>([]);
+  const jatayuRef = useRef<JatayuBird | null>(null);
+
   const ramaStateRef = useRef<RamaRenderState>({
     position: new THREE.Vector3(stage.playerStart[0], 0, stage.playerStart[1]),
     yaw: Math.PI,
@@ -673,11 +685,16 @@ const GameScene: React.FC<GameSceneProps> = ({
     }
   };
 
-  // Reset stage state + spawn Sacred Lotus / Healing Shrines when stage or runKey changes
+  // Reset stage state + spawn Sacred Lotus / Healing Shrines & Wildlife when stage or runKey changes
   useEffect(() => {
     if (shrinesRef.current.length > 0) {
       disposeHealingShrines(scene, shrinesRef.current);
       shrinesRef.current = [];
+    }
+    if (deerRef.current.length > 0 || jatayuRef.current) {
+      disposeWildlife(scene, deerRef.current, jatayuRef.current);
+      deerRef.current = [];
+      jatayuRef.current = null;
     }
 
     const s = simRef.current;
@@ -755,6 +772,9 @@ const GameScene: React.FC<GameSceneProps> = ({
     );
     shrinesRef.current = createHealingShrines(scene, shrineCoords);
 
+    deerRef.current = createGoldenDeer(scene, stage, 3);
+    jatayuRef.current = createJatayu(scene, stage);
+
     enemiesRef.current = [];
     vfxRef.current.projectiles.forEach((p) => (p.active = false));
     vfxRef.current.shockwaves.forEach((w) => (w.active = false));
@@ -771,6 +791,11 @@ const GameScene: React.FC<GameSceneProps> = ({
       if (shrinesRef.current.length > 0) {
         disposeHealingShrines(scene, shrinesRef.current);
         shrinesRef.current = [];
+      }
+      if (deerRef.current.length > 0 || jatayuRef.current) {
+        disposeWildlife(scene, deerRef.current, jatayuRef.current);
+        deerRef.current = [];
+        jatayuRef.current = null;
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1332,6 +1357,13 @@ const GameScene: React.FC<GameSceneProps> = ({
     }
 
     s.stageElapsed += dt;
+
+    if (deerRef.current.length > 0) {
+      updateGoldenDeer(deerRef.current, dt, s.stageElapsed, stage);
+    }
+    if (jatayuRef.current) {
+      updateJatayu(jatayuRef.current, dt, s.stageElapsed);
+    }
 
     if (mobileInput.lookDeltaX !== 0 || mobileInput.lookDeltaY !== 0) {
       s.camYaw -= mobileInput.lookDeltaX * 0.0045;
