@@ -19,18 +19,41 @@ export interface GoldenDeer {
   phase: number;
 }
 
+export interface JatayuEnemyTarget {
+  id: number;
+  hp: number;
+  isBoss?: boolean;
+  position: THREE.Vector3;
+  hoverY?: number;
+  height?: number;
+}
+
+export interface JatayuStrikeEvent {
+  enemyId: number;
+  damage: number;
+  position: THREE.Vector3;
+}
+
 export interface JatayuBird {
   group: THREE.Group;
+  headGroup: THREE.Group;
   leftWing: THREE.Group;
   rightWing: THREE.Group;
   leftTips: THREE.Group;
   rightTips: THREE.Group;
   tailFan: THREE.Mesh;
+  strikeFlash: THREE.Mesh;
   center: THREE.Vector3;
   radiusX: number;
   radiusZ: number;
   speed: number;
   phase: number;
+  attackCooldown: number;
+  diveTimer: number;
+  diveDuration: number;
+  diveTargetPos: THREE.Vector3 | null;
+  diveTargetId: number | null;
+  diveDamageDealt: boolean;
 }
 
 function createFurTexture(): THREE.CanvasTexture {
@@ -74,7 +97,6 @@ function createFeatherTexture(): THREE.CanvasTexture {
   canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
 
-  // Rich bronze-umber base
   const bg = ctx.createLinearGradient(0, 0, 512, 512);
   bg.addColorStop(0, "#3b1d0e");
   bg.addColorStop(0.5, "#6b3416");
@@ -82,7 +104,6 @@ function createFeatherTexture(): THREE.CanvasTexture {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Overlapping feather scales & barbs
   for (let row = 0; row < 18; row++) {
     const y = row * 28;
     const offset = (row % 2) * 18;
@@ -98,7 +119,6 @@ function createFeatherTexture(): THREE.CanvasTexture {
       ctx.ellipse(x + 13, y + 14, 16, 11, 0.12, 0, Math.PI * 2);
       ctx.fill();
 
-      // Fine vane striations
       ctx.strokeStyle = "rgba(254, 240, 138, 0.18)";
       ctx.lineWidth = 1;
       for (let s = -4; s <= 4; s += 2) {
@@ -110,7 +130,6 @@ function createFeatherTexture(): THREE.CanvasTexture {
     }
   }
 
-  // Golden quill streaks
   ctx.strokeStyle = "rgba(253, 224, 71, 0.35)";
   ctx.lineWidth = 2;
   for (let i = 0; i < 16; i++) {
@@ -331,9 +350,7 @@ export function createGoldenDeer(
         rig.add(model);
       },
       undefined,
-      () => {
-        // Keep sculpted anatomical deer rig
-      }
+      () => {}
     );
 
     scene.add(group);
@@ -409,36 +426,33 @@ function makeWing(
 ): { wing: THREE.Group; tips: THREE.Group } {
   const wing = new THREE.Group();
 
-  // Inner covert pad
   const innerSpan = new THREE.Mesh(
-    new THREE.BoxGeometry(2.55, 0.14, 1.38),
+    new THREE.BoxGeometry(2.35, 0.13, 1.28),
     covertMat
   );
-  innerSpan.position.set(side * 1.28, 0.02, -0.05);
+  innerSpan.position.set(side * 1.18, 0.02, -0.05);
   innerSpan.rotation.y = -side * 0.12;
   wing.add(innerSpan);
 
-  // Secondary feathers along mid-wing
   for (let i = 0; i < 5; i++) {
     const sec = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 0.045, 0.42),
+      new THREE.BoxGeometry(1.05, 0.042, 0.38),
       featherMat
     );
-    sec.position.set(side * (0.7 + i * 0.46), -0.02, -0.58 - i * 0.06);
+    sec.position.set(side * (0.65 + i * 0.42), -0.02, -0.54 - i * 0.05);
     sec.rotation.y = -side * 0.18;
     sec.rotation.x = 0.08;
     wing.add(sec);
   }
 
-  // Articulated primary feathers (lag behind shoulder flap for real bird motion)
   const tips = new THREE.Group();
-  tips.position.set(side * 2.45, 0, -0.2);
+  tips.position.set(side * 2.25, 0, -0.18);
   for (let i = 0; i < 8; i++) {
     const feather = new THREE.Mesh(
-      new THREE.BoxGeometry(2.25, 0.042, 0.34),
+      new THREE.BoxGeometry(2.0, 0.04, 0.31),
       i >= 5 ? tipMat : featherMat
     );
-    feather.position.set(side * (1.05 + i * 0.12), 0.03, -0.18 - i * 0.25);
+    feather.position.set(side * (0.95 + i * 0.11), 0.03, -0.16 - i * 0.23);
     feather.rotation.y = -side * (0.42 + i * 0.085);
     feather.rotation.z = side * 0.05;
     tips.add(feather);
@@ -486,41 +500,97 @@ export function createJatayu(scene: THREE.Scene, stage: StageConfig): JatayuBird
   });
   const beakMat = new THREE.MeshStandardMaterial({
     color: 0xfef08a,
-    roughness: 0.28,
-    metalness: 0.55,
+    roughness: 0.25,
+    metalness: 0.6,
+  });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const browMat = new THREE.MeshStandardMaterial({
+    color: 0x451a03,
+    roughness: 0.5,
   });
 
   const torso = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.55, 2.2, 10, 14),
+    new THREE.CapsuleGeometry(0.5, 2.05, 10, 14),
     bodyMat
   );
   torso.rotation.x = Math.PI / 2;
   group.add(torso);
 
   const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.44, 1.1, 10),
+    new THREE.CylinderGeometry(0.25, 0.4, 1.0, 10),
     bodyMat
   );
-  neck.position.set(0, 0.22, 1.45);
+  neck.position.set(0, 0.2, 1.32);
   neck.rotation.x = 0.72;
   group.add(neck);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 12), tipMat);
-  head.position.set(0, 0.54, 1.98);
-  group.add(head);
+  // Detailed Head: brow ridge, crest plumes, glowing eyes, hooked eagle beak
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.5, 1.82);
+  group.add(headGroup);
 
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.78, 8), beakMat);
-  beak.rotation.x = Math.PI / 2 + 0.25;
-  beak.position.set(0, 0.42, 2.55);
-  group.add(beak);
+  const cranium = new THREE.Mesh(
+    new THREE.SphereGeometry(0.36, 14, 14),
+    covertMat
+  );
+  cranium.scale.set(0.95, 0.96, 1.18);
+  headGroup.add(cranium);
+
+  // Royal Kalgi / Crest feathers
+  for (let i = 0; i < 3; i++) {
+    const crest = new THREE.Mesh(
+      new THREE.ConeGeometry(0.08, 0.55 - i * 0.08, 6),
+      tipMat
+    );
+    crest.position.set(0, 0.36 - i * 0.04, -0.18 - i * 0.16);
+    crest.rotation.x = -0.85 - i * 0.12;
+    headGroup.add(crest);
+  }
+
+  // Brow & glowing eyes
+  for (const side of [-1, 1]) {
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.26), browMat);
+    brow.position.set(side * 0.23, 0.12, 0.12);
+    brow.rotation.z = -side * 0.22;
+    headGroup.add(brow);
+
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), eyeMat);
+    eye.position.set(side * 0.25, 0.05, 0.16);
+    headGroup.add(eye);
+  }
+
+  // Upper hooked beak + lower mandible
+  const upperBeak = new THREE.Mesh(
+    new THREE.ConeGeometry(0.16, 0.68, 8),
+    beakMat
+  );
+  upperBeak.rotation.x = Math.PI / 2 + 0.35;
+  upperBeak.position.set(0, -0.02, 0.66);
+  headGroup.add(upperBeak);
+
+  const hookTip = new THREE.Mesh(
+    new THREE.ConeGeometry(0.085, 0.26, 6),
+    beakMat
+  );
+  hookTip.rotation.x = Math.PI - 0.2;
+  hookTip.position.set(0, -0.18, 0.96);
+  headGroup.add(hookTip);
+
+  const lowerBeak = new THREE.Mesh(
+    new THREE.ConeGeometry(0.11, 0.48, 6),
+    browMat
+  );
+  lowerBeak.rotation.x = Math.PI / 2 + 0.12;
+  lowerBeak.position.set(0, -0.14, 0.56);
+  headGroup.add(lowerBeak);
 
   const tailFan = new THREE.Mesh(
-    new THREE.ConeGeometry(1.15, 2.0, 7),
+    new THREE.ConeGeometry(1.02, 1.8, 7),
     wingMat
   );
   tailFan.rotation.x = -Math.PI / 2;
   tailFan.scale.set(1, 1, 0.12);
-  tailFan.position.set(0, -0.05, -2.2);
+  tailFan.position.set(0, -0.05, -2.02);
   group.add(tailFan);
 
   const left = makeWing(wingMat, covertMat, tipMat, -1);
@@ -529,13 +599,28 @@ export function createJatayu(scene: THREE.Scene, stage: StageConfig): JatayuBird
   const right = makeWing(wingMat, covertMat, tipMat, 1);
   group.add(right.wing);
 
-  // Lower, clearly visible flight altitude above terrain
+  // Subtle golden talon strike burst mesh
+  const strikeFlash = new THREE.Mesh(
+    new THREE.RingGeometry(0.3, 1.65, 18),
+    new THREE.MeshBasicMaterial({
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0.7,
+      side: THREE.DoubleSide,
+    })
+  );
+  strikeFlash.rotation.x = -Math.PI / 2;
+  strikeFlash.position.set(0, -0.75, 0.9);
+  strikeFlash.visible = false;
+  group.add(strikeFlash);
+
   const startY = Math.max(
     5.4,
     getTerrainHeight(0, -8, stage) + stage.mountainHeight * 0.24 + 2.6
   );
   const center = new THREE.Vector3(0, startY, -8);
-  group.scale.setScalar(1.42);
+  // Compact, well-proportioned Jatayu size
+  group.scale.setScalar(1.06);
   group.position.copy(center);
   scene.add(group);
 
@@ -545,27 +630,33 @@ export function createJatayu(scene: THREE.Scene, stage: StageConfig): JatayuBird
     (gltf) => {
       group.clear();
       const model = gltf.scene;
-      model.scale.setScalar(1.8);
+      model.scale.setScalar(1.25);
       group.add(model);
     },
     undefined,
-    () => {
-      // Keep sculpted Jatayu eagle rig
-    }
+    () => {}
   );
 
   return {
     group,
+    headGroup,
     leftWing: left.wing,
     rightWing: right.wing,
     leftTips: left.tips,
     rightTips: right.tips,
     tailFan,
+    strikeFlash,
     center,
     radiusX: Math.max(18, stage.arenaRadius * 0.34),
     radiusZ: Math.max(16, stage.arenaRadius * 0.28),
     speed: 0.25,
     phase: 0,
+    attackCooldown: 3.5,
+    diveTimer: 0,
+    diveDuration: 1.15,
+    diveTargetPos: null,
+    diveTargetId: null,
+    diveDamageDealt: false,
   };
 }
 
@@ -573,8 +664,72 @@ export function updateJatayu(
   bird: JatayuBird,
   dt: number,
   elapsed: number,
-  stage?: StageConfig
-): void {
+  stage?: StageConfig,
+  enemies?: JatayuEnemyTarget[]
+): JatayuStrikeEvent | null {
+  let strikeEvent: JatayuStrikeEvent | null = null;
+
+  bird.attackCooldown = Math.max(0, bird.attackCooldown - dt);
+
+  // Pick a non-boss demon within swoop range when cooldown finishes
+  if (bird.diveTimer <= 0 && bird.attackCooldown <= 0 && enemies && enemies.length > 0) {
+    const candidate = enemies.find(
+      (e) => e.hp > 0 && !e.isBoss && e.position.distanceTo(bird.group.position) < 42
+    );
+    if (candidate) {
+      bird.diveTimer = bird.diveDuration;
+      bird.diveTargetId = candidate.id;
+      bird.diveTargetPos = candidate.position.clone();
+      bird.diveDamageDealt = false;
+      bird.attackCooldown = 7.5;
+    }
+  }
+
+  if (bird.diveTimer > 0 && bird.diveTargetPos) {
+    bird.diveTimer = Math.max(0, bird.diveTimer - dt);
+    const progress = 1 - bird.diveTimer / bird.diveDuration;
+    const targetY = bird.diveTargetPos.y + 1.3;
+
+    const curPos = bird.group.position;
+    if (progress < 0.55) {
+      // Swoop down onto the demon
+      curPos.lerp(
+        new THREE.Vector3(bird.diveTargetPos.x, targetY, bird.diveTargetPos.z),
+        Math.min(1, dt * 6.5)
+      );
+      bird.group.lookAt(bird.diveTargetPos.x, targetY - 0.5, bird.diveTargetPos.z);
+      bird.strikeFlash.visible = progress > 0.35;
+    } else {
+      // Deal one clean assist strike and pull back up
+      if (!bird.diveDamageDealt && bird.diveTargetId !== null) {
+        bird.diveDamageDealt = true;
+        strikeEvent = {
+          enemyId: bird.diveTargetId,
+          damage: 34,
+          position: bird.diveTargetPos.clone().setY(targetY),
+        };
+      }
+      bird.strikeFlash.visible = progress < 0.72;
+      const groundRef = stage ? getTerrainHeight(curPos.x, curPos.z, stage) : 0;
+      const climbY = Math.max(6.2, groundRef + 6.2);
+      curPos.lerp(new THREE.Vector3(curPos.x, climbY, curPos.z), Math.min(1, dt * 4.2));
+      bird.group.lookAt(
+        bird.center.x + Math.cos(bird.phase + 0.2) * bird.radiusX,
+        climbY,
+        bird.center.z + Math.sin(bird.phase + 0.2) * bird.radiusZ
+      );
+    }
+
+    const diveFlap = Math.sin(elapsed * 12) * 0.52;
+    bird.leftWing.rotation.z = diveFlap;
+    bird.rightWing.rotation.z = -diveFlap;
+    bird.headGroup.rotation.x = 0.25;
+    return strikeEvent;
+  }
+
+  bird.strikeFlash.visible = false;
+  bird.headGroup.rotation.x = Math.sin(elapsed * 2.2) * 0.08;
+
   bird.phase += dt * bird.speed;
   const x = bird.center.x + Math.cos(bird.phase) * bird.radiusX;
   const z = bird.center.z + Math.sin(bird.phase) * bird.radiusZ;
@@ -586,12 +741,12 @@ export function updateJatayu(
   const nextX = bird.center.x + Math.cos(nextPhase) * bird.radiusX;
   const nextZ = bird.center.z + Math.sin(nextPhase) * bird.radiusZ;
   const nextGround = stage ? getTerrainHeight(nextX, nextZ, stage) : 0;
-  const nextY = Math.max(5.2, nextGround + 5.8) + Math.sin((elapsed + 0.1) * 1.35) * 1.25;
+  const nextY =
+    Math.max(5.2, nextGround + 5.8) + Math.sin((elapsed + 0.1) * 1.35) * 1.25;
 
   bird.group.position.set(x, y, z);
   bird.group.lookAt(nextX, nextY, nextZ);
 
-  // Articulated flapping: shoulder stroke + delayed primary feather wave
   const stroke = Math.sin(elapsed * 4.4);
   const lag = Math.sin(elapsed * 4.4 - 0.85);
   const flutter = Math.sin(elapsed * 9.5) * 0.05;
@@ -605,6 +760,8 @@ export function updateJatayu(
 
   bird.tailFan.rotation.x = -Math.PI / 2 + stroke * 0.08;
   bird.group.rotation.z = -stroke * 0.18;
+
+  return null;
 }
 
 export function disposeWildlife(
