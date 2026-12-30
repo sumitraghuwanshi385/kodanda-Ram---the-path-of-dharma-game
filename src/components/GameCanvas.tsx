@@ -473,11 +473,12 @@ const GameScene: React.FC<GameSceneProps> = ({
     lakshmanCooldown: 0,
     lakshmanMaxCooldown: 14,
     activeAstra: "kodanda" as AstraType,
+    // Start with ONLY Kodanda unlocked; Rishis unlock Agneyastra & Vayuastra
     unlockedAstras: {
       kodanda: true,
       agneyastra: false,
       vayuastra: false,
-      brahmastra: true,
+      brahmastra: false,
     } as Record<AstraType, boolean>,
     astraCooldowns: {
       kodanda: 0,
@@ -566,29 +567,32 @@ const GameScene: React.FC<GameSceneProps> = ({
 
   const selectAstra = (astra: AstraType) => {
     const s = simRef.current;
-    if (stage.id !== "lanka" && !s.unlockedAstras[astra]) {
+    if (!s.unlockedAstras[astra]) {
       const hint = ASTRA_CONFIG[astra].rishiHint ?? "Visit Rishi Ashram";
       s.bannerText = `Locked · ${hint}`;
-      s.bannerTimer = 2.0;
+      s.bannerTimer = 2.1;
       return;
     }
     s.activeAstra = astra;
     ramaStateRef.current.activeAstra = astra;
+    const meta = ASTRA_CONFIG[astra];
+    s.bannerText = `${meta.name} Equipped`;
+    s.bannerTimer = 1.25;
     const p = ramaStateRef.current.position;
     vfxRef.current.spawnShockwave(
       new THREE.Vector3(p.x, p.y + 0.25, p.z),
-      ASTRA_CONFIG[astra].color,
-      2.8,
-      0.35
+      meta.color,
+      3.0,
+      0.38
     );
     vfxRef.current.spawnBurst(
-      new THREE.Vector3(p.x, p.y + 1.2, p.z),
-      ASTRA_CONFIG[astra].glow,
-      10,
-      4.5,
-      0.16,
+      new THREE.Vector3(p.x, p.y + 1.25, p.z),
+      meta.glow,
+      14,
+      5.2,
+      0.18,
       1,
-      0.3
+      0.34
     );
   };
 
@@ -746,14 +750,6 @@ const GameScene: React.FC<GameSceneProps> = ({
     s.brahmaCharge = 35;
     s.lakshmanCooldown = 0;
     s.activeAstra = "kodanda";
-    if (stage.id === "lanka") {
-      s.unlockedAstras = {
-        kodanda: true,
-        agneyastra: true,
-        vayuastra: true,
-        brahmastra: true,
-      };
-    }
     s.astraCooldowns = { kodanda: 0, agneyastra: 0, vayuastra: 0, brahmastra: 0 };
     s.camYaw = -0.65;
     s.camPitch = 0.14;
@@ -904,8 +900,10 @@ const GameScene: React.FC<GameSceneProps> = ({
     const meta = ASTRA_CONFIG[astra];
 
     let firedAstra: AstraType = astra;
-    if (stage.id !== "lanka" && !s.unlockedAstras[astra]) {
+    if (!s.unlockedAstras[astra]) {
       firedAstra = "kodanda";
+      s.activeAstra = "kodanda";
+      ramaStateRef.current.activeAstra = "kodanda";
     } else if (astra === "brahmastra") {
       if (s.brahmaCharge < 100) {
         firedAstra = "kodanda";
@@ -937,13 +935,14 @@ const GameScene: React.FC<GameSceneProps> = ({
     const dir = target.clone().sub(origin).normalize();
     const astraDamageMult: Record<AstraType, number> = {
       kodanda: 1.0,
-      agneyastra: 1.35,
-      vayuastra: 1.12,
-      brahmastra: 1.85,
+      vayuastra: 1.25,
+      agneyastra: 1.55,
+      brahmastra: 2.4,
     };
     const powerMult = (0.72 + charge * 0.78) * astraDamageMult[firedAstra];
     const speed = finalMeta.speed * (0.88 + charge * 0.24);
 
+    // Distinct arrow projectile visual + trail burst per Astra
     vfxRef.current.spawnProjectile({
       fromPlayer: true,
       astra: firedAstra,
@@ -964,7 +963,16 @@ const GameScene: React.FC<GameSceneProps> = ({
       color: finalMeta.color,
     });
 
-    vfxRef.current.spawnBurst(origin, finalMeta.glow, 10, 5.2, 0.16, 1, 0.32);
+    vfxRef.current.spawnBurst(
+      origin,
+      finalMeta.color,
+      firedAstra === "kodanda" ? 8 : 16,
+      5.5,
+      firedAstra === "kodanda" ? 0.14 : 0.24,
+      1,
+      0.34
+    );
+    vfxRef.current.spawnShockwave(origin, finalMeta.glow, 1.4, 0.22);
     soundEngine.playBowRelease(charge, firedAstra);
 
     s.shotsFired++;
@@ -1075,11 +1083,11 @@ const GameScene: React.FC<GameSceneProps> = ({
 
     const sourceMult =
       source === "brahmastra"
-        ? 1.35
+        ? 1.55
         : source === "agneyastra"
-        ? 1.22
+        ? 1.35
         : source === "vayuastra"
-        ? 1.08
+        ? 1.15
         : 1.0;
     const dmg = Math.max(1, Math.round(finalDmg * sourceMult));
     enemy.hp = Math.max(0, enemy.hp - dmg);
@@ -1100,11 +1108,19 @@ const GameScene: React.FC<GameSceneProps> = ({
       enemy.position.y + enemy.hoverY + enemy.height * 0.85,
       enemy.position.z
     );
+    const sourceLabel =
+      source === "agneyastra"
+        ? `${dmg} AGNI`
+        : source === "vayuastra"
+        ? `${dmg} VAYU`
+        : source === "brahmastra"
+        ? `${dmg} BRAHMA`
+        : undefined;
     emitPopup(
       popupPos,
       dmg,
-      isCrit,
-      blocked ? { label: `${dmg} SHIELD` } : undefined
+      isCrit || source !== "kodanda",
+      blocked ? { label: `${dmg} SHIELD` } : sourceLabel ? { label: sourceLabel } : undefined
     );
 
     if (enemy.hp <= 0) {
@@ -1835,16 +1851,16 @@ const GameScene: React.FC<GameSceneProps> = ({
       p.prevPosition.copy(p.position);
       p.position.addScaledVector(p.velocity, dt);
 
-      if (p.fromPlayer && p.astra !== "kodanda" && Math.random() < 0.78) {
+      if (p.fromPlayer && p.astra !== "kodanda" && Math.random() < 0.85) {
         const cfg = ASTRA_CONFIG[p.astra as AstraType];
         vfxRef.current.spawnBurst(
           p.position,
           p.life % 0.08 < 0.04 ? cfg.glow : cfg.color,
           2,
-          2.0,
-          0.2,
+          2.2,
+          0.22,
           0,
-          0.28
+          0.32
         );
       }
 
