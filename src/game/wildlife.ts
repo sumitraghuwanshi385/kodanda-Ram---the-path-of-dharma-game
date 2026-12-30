@@ -23,6 +23,8 @@ export interface JatayuBird {
   group: THREE.Group;
   leftWing: THREE.Group;
   rightWing: THREE.Group;
+  leftTips: THREE.Group;
+  rightTips: THREE.Group;
   tailFan: THREE.Mesh;
   center: THREE.Vector3;
   radiusX: number;
@@ -68,29 +70,61 @@ function createFurTexture(): THREE.CanvasTexture {
 
 function createFeatherTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 512;
+  canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
 
-  ctx.fillStyle = "#5c2d16";
-  ctx.fillRect(0, 0, 256, 256);
+  // Rich bronze-umber base
+  const bg = ctx.createLinearGradient(0, 0, 512, 512);
+  bg.addColorStop(0, "#3b1d0e");
+  bg.addColorStop(0.5, "#6b3416");
+  bg.addColorStop(1, "#9a4d19");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 512);
 
-  for (let y = 0; y < 256; y += 10) {
-    for (let x = 0; x < 256; x += 18) {
+  // Overlapping feather scales & barbs
+  for (let row = 0; row < 18; row++) {
+    const y = row * 28;
+    const offset = (row % 2) * 18;
+    for (let col = -1; col < 22; col++) {
+      const x = col * 26 + offset;
       ctx.fillStyle =
-        (x + y) % 20 === 0
-          ? "rgba(245, 158, 11, 0.42)"
-          : "rgba(32, 16, 10, 0.48)";
+        (row + col) % 3 === 0
+          ? "rgba(251, 191, 36, 0.42)"
+          : (row + col) % 2 === 0
+          ? "rgba(180, 83, 9, 0.52)"
+          : "rgba(38, 17, 9, 0.58)";
       ctx.beginPath();
-      ctx.ellipse(x + 9, y + 6, 11, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 13, y + 14, 16, 11, 0.12, 0, Math.PI * 2);
       ctx.fill();
+
+      // Fine vane striations
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.18)";
+      ctx.lineWidth = 1;
+      for (let s = -4; s <= 4; s += 2) {
+        ctx.beginPath();
+        ctx.moveTo(x + 13, y + 6);
+        ctx.lineTo(x + 13 + s * 2.2, y + 25);
+        ctx.stroke();
+      }
     }
+  }
+
+  // Golden quill streaks
+  ctx.strokeStyle = "rgba(253, 224, 71, 0.35)";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 16; i++) {
+    const x = i * 32 + 10;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 18, 512);
+    ctx.stroke();
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 1);
+  tex.repeat.set(3, 2);
   return tex;
 }
 
@@ -199,7 +233,6 @@ export function createGoldenDeer(
     const rig = new THREE.Group();
     group.add(rig);
 
-    // Sculpted torso + chest + haunches
     const torso = new THREE.Mesh(
       new THREE.CapsuleGeometry(0.32, 0.92, 10, 16),
       coatMat
@@ -219,7 +252,6 @@ export function createGoldenDeer(
     chest.castShadow = true;
     rig.add(chest);
 
-    // Tail
     const tail = new THREE.Mesh(
       new THREE.ConeGeometry(0.11, 0.34, 8),
       antlerMat
@@ -228,7 +260,6 @@ export function createGoldenDeer(
     tail.rotation.z = 0.85;
     rig.add(tail);
 
-    // Neck + Head + Snout + Ears + Antlers
     const neck = new THREE.Mesh(
       new THREE.CylinderGeometry(0.13, 0.23, 0.62, 12),
       coatMat
@@ -288,7 +319,6 @@ export function createGoldenDeer(
     backRightLeg.position.set(-0.56, 0.95, -0.21);
     rig.add(backRightLeg);
 
-    // Optional external GLB override (if public/models/golden_deer.glb exists)
     loader.load(
       "/models/golden_deer.glb",
       (gltf) => {
@@ -373,36 +403,49 @@ export function updateGoldenDeer(
 
 function makeWing(
   featherMat: THREE.Material,
+  covertMat: THREE.Material,
   tipMat: THREE.Material,
   side: number
-): THREE.Group {
+): { wing: THREE.Group; tips: THREE.Group } {
   const wing = new THREE.Group();
 
+  // Inner covert pad
   const innerSpan = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, 0.14, 1.35),
-    featherMat
+    new THREE.BoxGeometry(2.55, 0.14, 1.38),
+    covertMat
   );
-  innerSpan.position.set(side * 1.3, 0, -0.1);
-  innerSpan.rotation.y = -side * 0.14;
+  innerSpan.position.set(side * 1.28, 0.02, -0.05);
+  innerSpan.rotation.y = -side * 0.12;
   wing.add(innerSpan);
 
-  // Swept primary feathers
-  for (let i = 0; i < 6; i++) {
-    const feather = new THREE.Mesh(
-      new THREE.BoxGeometry(1.9, 0.05, 0.34),
-      i >= 4 ? tipMat : featherMat
+  // Secondary feathers along mid-wing
+  for (let i = 0; i < 5; i++) {
+    const sec = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.045, 0.42),
+      featherMat
     );
-    feather.position.set(
-      side * (2.85 + i * 0.14),
-      0.04,
-      -0.35 - i * 0.28
-    );
-    feather.rotation.y = -side * (0.48 + i * 0.09);
-    feather.rotation.z = side * 0.06;
-    wing.add(feather);
+    sec.position.set(side * (0.7 + i * 0.46), -0.02, -0.58 - i * 0.06);
+    sec.rotation.y = -side * 0.18;
+    sec.rotation.x = 0.08;
+    wing.add(sec);
   }
 
-  return wing;
+  // Articulated primary feathers (lag behind shoulder flap for real bird motion)
+  const tips = new THREE.Group();
+  tips.position.set(side * 2.45, 0, -0.2);
+  for (let i = 0; i < 8; i++) {
+    const feather = new THREE.Mesh(
+      new THREE.BoxGeometry(2.25, 0.042, 0.34),
+      i >= 5 ? tipMat : featherMat
+    );
+    feather.position.set(side * (1.05 + i * 0.12), 0.03, -0.18 - i * 0.25);
+    feather.rotation.y = -side * (0.42 + i * 0.085);
+    feather.rotation.z = side * 0.05;
+    tips.add(feather);
+  }
+  wing.add(tips);
+
+  return { wing, tips };
 }
 
 export function createJatayu(scene: THREE.Scene, stage: StageConfig): JatayuBird {
@@ -411,31 +454,40 @@ export function createJatayu(scene: THREE.Scene, stage: StageConfig): JatayuBird
 
   const bodyMat = new THREE.MeshStandardMaterial({
     map: featherTex,
-    color: 0x8b4513,
+    color: 0x92400e,
     emissive: 0x5c2d0c,
-    emissiveIntensity: 0.2,
-    roughness: 0.55,
-    metalness: 0.18,
+    emissiveIntensity: 0.24,
+    roughness: 0.5,
+    metalness: 0.2,
+  });
+  const covertMat = new THREE.MeshStandardMaterial({
+    map: featherTex,
+    color: 0xb45309,
+    emissive: 0x78350f,
+    emissiveIntensity: 0.24,
+    roughness: 0.45,
+    side: THREE.DoubleSide,
   });
   const wingMat = new THREE.MeshStandardMaterial({
     map: featherTex,
     color: 0xd97706,
     emissive: 0x78350f,
-    emissiveIntensity: 0.22,
-    roughness: 0.48,
+    emissiveIntensity: 0.26,
+    roughness: 0.42,
     side: THREE.DoubleSide,
   });
   const tipMat = new THREE.MeshStandardMaterial({
     color: 0xfbbf24,
-    emissive: 0xb45309,
-    emissiveIntensity: 0.35,
-    roughness: 0.35,
-    metalness: 0.45,
+    emissive: 0xd97706,
+    emissiveIntensity: 0.42,
+    roughness: 0.32,
+    metalness: 0.48,
+    side: THREE.DoubleSide,
   });
   const beakMat = new THREE.MeshStandardMaterial({
-    color: 0xfde68a,
-    roughness: 0.3,
-    metalness: 0.5,
+    color: 0xfef08a,
+    roughness: 0.28,
+    metalness: 0.55,
   });
 
   const torso = new THREE.Mesh(
@@ -463,22 +515,27 @@ export function createJatayu(scene: THREE.Scene, stage: StageConfig): JatayuBird
   group.add(beak);
 
   const tailFan = new THREE.Mesh(
-    new THREE.ConeGeometry(1.05, 1.85, 6),
-    bodyMat
+    new THREE.ConeGeometry(1.15, 2.0, 7),
+    wingMat
   );
   tailFan.rotation.x = -Math.PI / 2;
-  tailFan.scale.set(1, 1, 0.14);
-  tailFan.position.set(0, -0.05, -2.15);
+  tailFan.scale.set(1, 1, 0.12);
+  tailFan.position.set(0, -0.05, -2.2);
   group.add(tailFan);
 
-  const leftWing = makeWing(wingMat, tipMat, -1);
-  group.add(leftWing);
+  const left = makeWing(wingMat, covertMat, tipMat, -1);
+  group.add(left.wing);
 
-  const rightWing = makeWing(wingMat, tipMat, 1);
-  group.add(rightWing);
+  const right = makeWing(wingMat, covertMat, tipMat, 1);
+  group.add(right.wing);
 
-  const center = new THREE.Vector3(0, stage.mountainHeight * 0.65 + 6, -8);
-  group.scale.setScalar(1.35);
+  // Lower, clearly visible flight altitude above terrain
+  const startY = Math.max(
+    5.4,
+    getTerrainHeight(0, -8, stage) + stage.mountainHeight * 0.24 + 2.6
+  );
+  const center = new THREE.Vector3(0, startY, -8);
+  group.scale.setScalar(1.42);
   group.position.copy(center);
   scene.add(group);
 
@@ -499,13 +556,15 @@ export function createJatayu(scene: THREE.Scene, stage: StageConfig): JatayuBird
 
   return {
     group,
-    leftWing,
-    rightWing,
+    leftWing: left.wing,
+    rightWing: right.wing,
+    leftTips: left.tips,
+    rightTips: right.tips,
     tailFan,
     center,
-    radiusX: Math.max(24, stage.arenaRadius * 0.48),
-    radiusZ: Math.max(20, stage.arenaRadius * 0.4),
-    speed: 0.22,
+    radiusX: Math.max(18, stage.arenaRadius * 0.34),
+    radiusZ: Math.max(16, stage.arenaRadius * 0.28),
+    speed: 0.25,
     phase: 0,
   };
 }
@@ -513,23 +572,39 @@ export function createJatayu(scene: THREE.Scene, stage: StageConfig): JatayuBird
 export function updateJatayu(
   bird: JatayuBird,
   dt: number,
-  elapsed: number
+  elapsed: number,
+  stage?: StageConfig
 ): void {
   bird.phase += dt * bird.speed;
   const x = bird.center.x + Math.cos(bird.phase) * bird.radiusX;
   const z = bird.center.z + Math.sin(bird.phase) * bird.radiusZ;
-  const y = bird.center.y + Math.sin(elapsed * 0.9) * 2.1;
+  const groundRef = stage ? getTerrainHeight(x, z, stage) : 0;
+  const baseY = Math.max(5.2, groundRef + 5.8);
+  const y = baseY + Math.sin(elapsed * 1.35) * 1.25;
 
-  const nextX = bird.center.x + Math.cos(bird.phase + 0.05) * bird.radiusX;
-  const nextZ = bird.center.z + Math.sin(bird.phase + 0.05) * bird.radiusZ;
+  const nextPhase = bird.phase + 0.06;
+  const nextX = bird.center.x + Math.cos(nextPhase) * bird.radiusX;
+  const nextZ = bird.center.z + Math.sin(nextPhase) * bird.radiusZ;
+  const nextGround = stage ? getTerrainHeight(nextX, nextZ, stage) : 0;
+  const nextY = Math.max(5.2, nextGround + 5.8) + Math.sin((elapsed + 0.1) * 1.35) * 1.25;
 
   bird.group.position.set(x, y, z);
-  bird.group.lookAt(nextX, y, nextZ);
+  bird.group.lookAt(nextX, nextY, nextZ);
 
-  const flap = Math.sin(elapsed * 3.1) * 0.34;
-  bird.leftWing.rotation.z = flap;
-  bird.rightWing.rotation.z = -flap;
-  bird.group.rotation.z = -flap * 0.25;
+  // Articulated flapping: shoulder stroke + delayed primary feather wave
+  const stroke = Math.sin(elapsed * 4.4);
+  const lag = Math.sin(elapsed * 4.4 - 0.85);
+  const flutter = Math.sin(elapsed * 9.5) * 0.05;
+
+  const shoulderAngle = stroke * 0.48;
+  bird.leftWing.rotation.z = shoulderAngle;
+  bird.rightWing.rotation.z = -shoulderAngle;
+
+  bird.leftTips.rotation.z = lag * 0.26 + flutter;
+  bird.rightTips.rotation.z = -lag * 0.26 - flutter;
+
+  bird.tailFan.rotation.x = -Math.PI / 2 + stroke * 0.08;
+  bird.group.rotation.z = -stroke * 0.18;
 }
 
 export function disposeWildlife(
@@ -543,8 +618,14 @@ export function disposeWildlife(
       if (obj instanceof THREE.Mesh) {
         obj.geometry.dispose();
         if (Array.isArray(obj.material)) {
-          obj.material.forEach((m) => m.dispose());
+          obj.material.forEach((m) => {
+            if ("map" in m && m.map) m.map.dispose();
+            m.dispose();
+          });
         } else {
+          if ("map" in obj.material && obj.material.map) {
+            obj.material.map.dispose();
+          }
           obj.material.dispose();
         }
       }
