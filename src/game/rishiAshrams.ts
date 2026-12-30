@@ -8,27 +8,34 @@ export interface RishiAshram {
   astra: AstraType;
   position: THREE.Vector3;
   group: THREE.Group;
-  ringMesh: THREE.Mesh;
-  flameMesh: THREE.Mesh;
+  rishiRig: THREE.Group;
+  outerRing: THREE.Mesh;
+  innerRing: THREE.Mesh;
+  pillarMesh: THREE.Mesh;
+  diyaFlame: THREE.Mesh;
+  diyaLight: THREE.PointLight;
   blessed: boolean;
+  blessingGlowTimer: number;
 }
 
 const STAGE_RISHI_CONFIG: Partial<
   Record<
     StageConfig["id"],
-    { rishiName: string; astra: AstraType; color: number; angle: number }
+    { rishiName: string; astra: AstraType; color: number; glow: number; angle: number }
   >
 > = {
   dandaka: {
     rishiName: "Rishi Vishwamitra",
     astra: "agneyastra",
     color: 0xf97316,
+    glow: 0xfde047,
     angle: -0.75,
   },
   kishkindha: {
     rishiName: "Rishi Agastya",
     astra: "vayuastra",
     color: 0x22d3ee,
+    glow: 0xa5f3fc,
     angle: 0.65,
   },
 };
@@ -37,7 +44,7 @@ export function createRishiAshram(
   scene: THREE.Scene,
   stage: StageConfig
 ): RishiAshram | null {
-  // Keep Lanka untouched for the future Golden Palace refactor
+  // Keep Lanka clean/untouched for the future Golden Palace refactor
   if (stage.id === "lanka") return null;
 
   const cfg = STAGE_RISHI_CONFIG[stage.id];
@@ -58,57 +65,192 @@ export function createRishiAshram(
   group.position.copy(position);
 
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: 0x78716c,
+    color: 0x6b645c,
+    roughness: 0.9,
+  });
+  const saffronMat = new THREE.MeshStandardMaterial({
+    color: 0xea580c,
+    roughness: 0.68,
+  });
+  const shawlMat = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    roughness: 0.72,
+  });
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: 0xc9966b,
+    roughness: 0.72,
+  });
+  const beardMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    emissive: 0xe2e8f0,
+    emissiveIntensity: 0.14,
     roughness: 0.85,
   });
-  const robeMat = new THREE.MeshStandardMaterial({
-    color: 0xea580c,
-    roughness: 0.65,
-  });
-  const auraMat = new THREE.MeshBasicMaterial({
-    color: cfg.color,
-    transparent: true,
-    opacity: 0.72,
-    side: THREE.DoubleSide,
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xfbbf24,
+    metalness: 0.82,
+    roughness: 0.28,
   });
 
+  // Stone meditation platform
   const altar = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.5, 1.9, 0.45, 12),
+    new THREE.CylinderGeometry(2.1, 2.55, 0.42, 16),
     stoneMat
   );
-  altar.position.y = 0.22;
+  altar.position.y = 0.21;
   altar.receiveShadow = true;
   group.add(altar);
 
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.32, 0.95, 6, 10),
-    robeMat
-  );
-  body.position.set(0, 1.15, -0.35);
-  body.castShadow = true;
-  group.add(body);
+  // Tapasya Rishi Rig (seated cross-legged posture + white beard + dhyana arms)
+  const rishiRig = new THREE.Group();
+  rishiRig.position.set(0, 0.42, -0.2);
+  group.add(rishiRig);
 
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.24, 10, 10),
-    new THREE.MeshStandardMaterial({ color: 0xd6a377, roughness: 0.7 })
+  // Seated legs / asana base
+  const asana = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.95, 1.12, 0.34, 14),
+    saffronMat
   );
-  head.position.set(0, 1.92, -0.35);
-  group.add(head);
+  asana.position.y = 0.17;
+  asana.castShadow = true;
+  rishiRig.add(asana);
 
-  const ringMesh = new THREE.Mesh(
-    new THREE.RingGeometry(2.2, 2.65, 28),
-    auraMat
+  // Draped torso
+  const torso = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.56, 0.96, 12),
+    saffronMat
   );
-  ringMesh.rotation.x = -Math.PI / 2;
-  ringMesh.position.y = 0.08;
-  group.add(ringMesh);
+  torso.position.y = 0.76;
+  torso.castShadow = true;
+  rishiRig.add(torso);
 
-  const flameMesh = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.38, 0),
-    new THREE.MeshBasicMaterial({ color: cfg.color })
+  // Uttariya / shoulder shawl
+  const shawl = new THREE.Mesh(
+    new THREE.TorusGeometry(0.42, 0.1, 8, 18),
+    shawlMat
   );
-  flameMesh.position.set(0, 2.65, 0.35);
-  group.add(flameMesh);
+  shawl.rotation.x = Math.PI / 2 + 0.2;
+  shawl.position.y = 1.16;
+  rishiRig.add(shawl);
+
+  // Arms resting in meditation mudra
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.1, 0.56, 6, 8),
+      skinMat
+    );
+    arm.position.set(side * 0.48, 0.74, 0.22);
+    arm.rotation.z = side * 0.75;
+    arm.rotation.x = 0.55;
+    rishiRig.add(arm);
+  }
+
+  // Head + Jata bun
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 12), skinMat);
+  head.position.set(0, 1.5, 0.04);
+  head.castShadow = true;
+  rishiRig.add(head);
+
+  const jataBun = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 10, 10),
+    beardMat
+  );
+  jataBun.position.set(0, 1.82, -0.06);
+  rishiRig.add(jataBun);
+
+  // Badi flowing white beard (layered tapered cones + mustache)
+  const mustache = new THREE.Mesh(
+    new THREE.BoxGeometry(0.34, 0.08, 0.14),
+    beardMat
+  );
+  mustache.position.set(0, 1.4, 0.25);
+  rishiRig.add(mustache);
+
+  const beardUpper = new THREE.Mesh(
+    new THREE.ConeGeometry(0.28, 0.52, 10),
+    beardMat
+  );
+  beardUpper.rotation.x = Math.PI - 0.12;
+  beardUpper.position.set(0, 1.24, 0.24);
+  beardUpper.castShadow = true;
+  rishiRig.add(beardUpper);
+
+  const beardLower = new THREE.Mesh(
+    new THREE.ConeGeometry(0.21, 0.62, 10),
+    beardMat
+  );
+  beardLower.rotation.x = Math.PI - 0.06;
+  beardLower.position.set(0, 0.94, 0.28);
+  beardLower.castShadow = true;
+  rishiRig.add(beardLower);
+
+  // Brass Diya (oil lamp + wick + flame + warm light) in front of Rishi
+  const diyaGroup = new THREE.Group();
+  diyaGroup.position.set(0.95, 0.42, 1.15);
+  group.add(diyaGroup);
+
+  const diyaBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.18, 0.18, 14),
+    brassMat
+  );
+  diyaBowl.position.y = 0.09;
+  diyaBowl.castShadow = true;
+  diyaGroup.add(diyaBowl);
+
+  const diyaFlame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.11, 0.32, 8),
+    new THREE.MeshBasicMaterial({ color: cfg.glow })
+  );
+  diyaFlame.position.y = 0.31;
+  diyaGroup.add(diyaFlame);
+
+  const diyaLight = new THREE.PointLight(cfg.color, 2.4, 11);
+  diyaLight.position.set(0, 0.65, 0);
+  diyaGroup.add(diyaLight);
+
+  // Sacred ground rings (replaces harsh diamond)
+  const outerRing = new THREE.Mesh(
+    new THREE.RingGeometry(2.85, 3.15, 36),
+    new THREE.MeshBasicMaterial({
+      color: cfg.color,
+      transparent: true,
+      opacity: 0.68,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  outerRing.rotation.x = -Math.PI / 2;
+  outerRing.position.y = 0.07;
+  group.add(outerRing);
+
+  const innerRing = new THREE.Mesh(
+    new THREE.RingGeometry(2.25, 2.42, 32),
+    new THREE.MeshBasicMaterial({
+      color: cfg.glow,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  innerRing.rotation.x = -Math.PI / 2;
+  innerRing.position.y = 0.11;
+  group.add(innerRing);
+
+  // Soft vertical blessing pillar (used for subtle beacon & switch VFX)
+  const pillarMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 1.35, 12, 16, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: cfg.color,
+      transparent: true,
+      opacity: 0.14,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  pillarMesh.position.y = 6.0;
+  group.add(pillarMesh);
 
   scene.add(group);
 
@@ -118,9 +260,14 @@ export function createRishiAshram(
     astra: cfg.astra,
     position,
     group,
-    ringMesh,
-    flameMesh,
+    rishiRig,
+    outerRing,
+    innerRing,
+    pillarMesh,
+    diyaFlame,
+    diyaLight,
     blessed: false,
+    blessingGlowTimer: 0,
   };
 }
 
@@ -129,13 +276,36 @@ export function updateRishiAshram(
   elapsed: number,
   playerPos: THREE.Vector3,
   onBlessing: (ashram: RishiAshram) => void,
-  triggerRadius = 4.2
+  dt = 0.016,
+  triggerRadius = 4.4
 ): void {
   if (!ashram) return;
 
-  ashram.ringMesh.rotation.z = elapsed * 0.9;
-  ashram.flameMesh.position.y = 2.65 + Math.sin(elapsed * 3.2) * 0.22;
-  ashram.flameMesh.rotation.y = elapsed * 2.1;
+  // Gentle tapasya breathing + subtle levitation
+  ashram.rishiRig.position.y = 0.42 + Math.sin(elapsed * 1.8) * 0.07;
+  ashram.rishiRig.rotation.y = Math.sin(elapsed * 0.7) * 0.08;
+
+  // Rotating sacred rings
+  ashram.outerRing.rotation.z = elapsed * 0.55;
+  ashram.innerRing.rotation.z = -elapsed * 0.9;
+
+  // Diya flicker
+  const flicker = 1 + Math.sin(elapsed * 13) * 0.12 + Math.cos(elapsed * 21) * 0.07;
+  ashram.diyaFlame.scale.set(flicker, 0.9 + flicker * 0.25, flicker);
+  ashram.diyaLight.intensity = (ashram.blessed ? 1.5 : 2.6) * flicker;
+
+  // Post-blessing VFX pulse decay
+  if (ashram.blessingGlowTimer > 0) {
+    ashram.blessingGlowTimer = Math.max(0, ashram.blessingGlowTimer - dt);
+    const p = ashram.blessingGlowTimer / 2.2;
+    ashram.pillarMesh.scale.set(1 + (1 - p) * 2.6, 1.35, 1 + (1 - p) * 2.6);
+    const mat = ashram.pillarMesh.material as THREE.MeshBasicMaterial;
+    mat.opacity = 0.14 + p * 0.52;
+  } else {
+    ashram.pillarMesh.scale.set(1, 1, 1);
+    const mat = ashram.pillarMesh.material as THREE.MeshBasicMaterial;
+    mat.opacity = ashram.blessed ? 0.06 : 0.15;
+  }
 
   if (ashram.blessed) return;
 
@@ -145,7 +315,7 @@ export function updateRishiAshram(
   );
   if (dist <= triggerRadius) {
     ashram.blessed = true;
-    ashram.flameMesh.scale.setScalar(1.45);
+    ashram.blessingGlowTimer = 2.2;
     onBlessing(ashram);
   }
 }
