@@ -473,7 +473,7 @@ const GameScene: React.FC<GameSceneProps> = ({
     lakshmanCooldown: 0,
     lakshmanMaxCooldown: 14,
     activeAstra: "kodanda" as AstraType,
-    // Start with ONLY Kodanda unlocked; Rishis unlock Agneyastra & Vayuastra
+    // Start with ONLY Kodanda unlocked; Rishis unlock Agneyastra, Vayuastra & Brahmastra
     unlockedAstras: {
       kodanda: true,
       agneyastra: false,
@@ -905,13 +905,8 @@ const GameScene: React.FC<GameSceneProps> = ({
       s.activeAstra = "kodanda";
       ramaStateRef.current.activeAstra = "kodanda";
     } else if (astra === "brahmastra") {
-      if (s.brahmaCharge < 100) {
-        firedAstra = "kodanda";
-      } else {
-        s.brahmaCharge = 0;
-        soundEngine.playShankh();
-        s.shake = Math.max(s.shake, 0.35);
-      }
+      soundEngine.playShankh();
+      s.shake = Math.max(s.shake, 0.45);
     } else if (meta.cooldown > 0) {
       if (s.astraCooldowns[astra] > 0) {
         firedAstra = "kodanda";
@@ -942,7 +937,6 @@ const GameScene: React.FC<GameSceneProps> = ({
     const powerMult = (0.72 + charge * 0.78) * astraDamageMult[firedAstra];
     const speed = finalMeta.speed * (0.88 + charge * 0.24);
 
-    // Distinct arrow projectile visual + trail burst per Astra
     vfxRef.current.spawnProjectile({
       fromPlayer: true,
       astra: firedAstra,
@@ -1083,7 +1077,7 @@ const GameScene: React.FC<GameSceneProps> = ({
 
     const sourceMult =
       source === "brahmastra"
-        ? 1.55
+        ? 1.85
         : source === "agneyastra"
         ? 1.35
         : source === "vayuastra"
@@ -1120,7 +1114,11 @@ const GameScene: React.FC<GameSceneProps> = ({
       popupPos,
       dmg,
       isCrit || source !== "kodanda",
-      blocked ? { label: `${dmg} SHIELD` } : sourceLabel ? { label: sourceLabel } : undefined
+      blocked
+        ? { label: `${dmg} SHIELD` }
+        : sourceLabel
+        ? { label: sourceLabel }
+        : undefined
     );
 
     if (enemy.hp <= 0) {
@@ -1460,7 +1458,7 @@ const GameScene: React.FC<GameSceneProps> = ({
       }
     }
 
-    if (ashramRef.current && stage.id !== "lanka") {
+    if (ashramRef.current) {
       updateRishiAshram(
         ashramRef.current,
         s.stageElapsed,
