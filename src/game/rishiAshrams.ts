@@ -4,12 +4,6 @@ import { getRiverSignedDist, getTerrainHeight } from "./terrain";
 
 export interface RishiAshram {
   stageId: StageConfig["id"];
-  rishiName: string;import * as THREE from "three";
-import { AstraType, StageConfig } from "./types";
-import { getRiverSignedDist, getTerrainHeight } from "./terrain";
-
-export interface RishiAshram {
-  stageId: StageConfig["id"];
   rishiName: string;
   astra: AstraType;
   position: THREE.Vector3;
